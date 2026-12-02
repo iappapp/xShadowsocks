@@ -123,7 +123,11 @@ final class ConfigViewModel: ObservableObject {
         // import time). Never synthesize a placeholder URL here — if there is
         // no saved source, show nothing.
         if let saved = store.load([ConfigSourceModel].self, forKey: configSourcesKey), !saved.isEmpty {
-            configSources = saved
+            var sources = saved
+            if sources.repairLegacyYAMLConfigIfNeeded() {
+                try? store.save(sources, forKey: configSourcesKey)
+            }
+            configSources = sources
             return
         }
         configSources = []

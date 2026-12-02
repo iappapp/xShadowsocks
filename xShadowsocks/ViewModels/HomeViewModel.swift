@@ -319,7 +319,11 @@ final class HomeViewModel: ObservableObject {
     // MARK: - Loading
 
     private func loadConfigSourcesFromStore() {
-        configSources = store.load([ConfigSourceModel].self, forKey: configSourcesKey) ?? []
+        var saved = store.load([ConfigSourceModel].self, forKey: configSourcesKey) ?? []
+        if saved.repairLegacyYAMLConfigIfNeeded() {
+            try? store.save(saved, forKey: configSourcesKey)
+        }
+        configSources = saved
     }
 
     private func ensureSelectedSourceAndNode() {

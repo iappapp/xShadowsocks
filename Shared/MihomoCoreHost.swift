@@ -202,6 +202,17 @@ public final class MihomoCoreHost {
             externalControllerSecret: apiSecret
         )
 
+#if DEBUG
+        print("""
+
+        ===== Generated Mihomo config: \(fileName) =====
+        \(yaml)
+        ===== End generated Mihomo config =====
+
+
+        """)
+#endif
+
         guard let data = yaml.data(using: .utf8) else {
             throw HostError.runtimeConfigEncodingFailed
         }

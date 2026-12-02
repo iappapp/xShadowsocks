@@ -191,7 +191,7 @@ enum MihomoYAMLConfigParser {
     }
 
     /// Splits `key: value` into a lowercased key and an unquoted value.
-    private static func keyValuePair(in text: String) -> (key: String, value: String)? {
+    static func keyValuePair(in text: String) -> (key: String, value: String)? {
         guard let separator = text.firstIndex(of: ":") else { return nil }
         let key = String(text[..<separator]).trimmed.lowercased()
         guard !key.isEmpty else { return nil }
@@ -199,24 +199,24 @@ enum MihomoYAMLConfigParser {
     }
 
     /// Splits on `,` while respecting quoted strings and nested inline objects.
-    private static func splitOnCommas(_ text: String) -> [String] {
+    static func splitOnCommas(_ text: String) -> [String] {
         var segments: [String] = []
         var buffer = ""
         var quote: Character?
-        var braceDepth = 0
+        var collectionDepth = 0
 
         for character in text {
             if let opening = quote {
                 if character == opening { quote = nil }
             } else if character == "\"" || character == "'" {
                 quote = character
-            } else if character == "{" {
-                braceDepth += 1
-            } else if character == "}" {
-                braceDepth -= 1
+            } else if character == "{" || character == "[" {
+                collectionDepth += 1
+            } else if character == "}" || character == "]" {
+                collectionDepth -= 1
             }
 
-            if character == ",", quote == nil, braceDepth == 0 {
+            if character == ",", quote == nil, collectionDepth == 0 {
                 segments.append(buffer.trimmed)
                 buffer.removeAll(keepingCapacity: true)
             } else {
@@ -246,7 +246,7 @@ enum MihomoYAMLConfigParser {
     }
 
     /// Removes surrounding `"..."` or `'...'` quotes.
-    private static func unquote(_ text: String) -> String {
+    static func unquote(_ text: String) -> String {
         let trimmed = text.trimmed
         guard trimmed.count >= 2 else { return trimmed }
         let quote = trimmed.first

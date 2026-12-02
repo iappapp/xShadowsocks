@@ -4,8 +4,9 @@ import Foundation
 ///
 /// Some providers return two different payloads: a complete config template with
 /// every group/rule, and a node catalogue. The groups can still reference the whole
-/// catalogue, so the template alone is often unparseable. This keeps the original
-/// `proxy-groups` and `rules` untouched and only appends missing proxies.
+/// catalogue, so the template alone is often unparseable. This appends missing
+/// proxies and makes the main `select` groups carry the node names as well as any
+/// group references they already had.
 enum MihomoYAMLProxyInjector {
     static func injecting(_ nodes: [ServerNode], into yaml: String) -> String {
         guard !nodes.isEmpty else { return yaml }
@@ -17,17 +18,178 @@ enum MihomoYAMLProxyInjector {
         let existingProxyNames = Set(
             MihomoYAMLConfigParser.parseProxies(from: normalized).map { $0.name }
         )
-        let missingNodes = nodes.filter { !existingProxyNames.contains($0.name) }
-        guard !missingNodes.isEmpty else { return normalized }
-
         guard let proxyRange = sectionRange(named: "proxies", in: lines) else {
             return yaml
         }
 
         var updated = lines
-        let insertIndex = proxyRange.upperBound
-        updated.insert(contentsOf: missingNodes.map(renderProxy), at: insertIndex)
+        let missingNodes = nodes.filter { !existingProxyNames.contains($0.name) }
+        if !missingNodes.isEmpty {
+            let proxyHeader = updated[proxyRange.lowerBound]
+            if isInlineEmptyArray(proxyHeader) {
+                updated.replaceSubrange(
+                    proxyRange.lowerBound..<proxyRange.lowerBound + 1,
+                    with: ["proxies:"] + missingNodes.map(renderProxy)
+                )
+            } else {
+                updated.insert(contentsOf: missingNodes.map(renderProxy), at: proxyRange.upperBound)
+            }
+        }
+
+        updated = addingNodesToSelectorGroups(nodes, in: updated)
         return updated.joined(separator: "\n")
+    }
+
+    /// `proxies: []` is a complete one-line array. Appending indented list items after
+    /// it is invalid YAML, so the header itself must be rewritten into block form.
+    private static func isInlineEmptyArray(_ line: String) -> Bool {
+        line.trimmingCharacters(in: .whitespaces)
+            .hasPrefix("proxies: []")
+    }
+
+    /// Appends every node not already present to each inline `select` group.
+    ///
+    /// Providers commonly deliver a template whose main group only references
+    /// sub-groups (`自动选择`, `故障转移`). The UI expects the main selector to also
+    /// expose individual nodes, so those names are appended while the original group
+    /// references stay first.
+    private static func addingNodesToSelectorGroups(_ nodes: [ServerNode], in lines: [String]) -> [String] {
+        guard let groupRange = sectionRange(named: "proxy-groups", in: lines) else {
+            return lines
+        }
+
+        var updated = lines
+        let groupNames = Set(
+            groupRange
+                .map { updated[$0] }
+                .compactMap(groupName(in:))
+        )
+        let proxyNames = Set(
+            MihomoYAMLConfigParser.parseProxies(from: lines.joined(separator: "\n"))
+                .map(\.name)
+        )
+        let missingConventionalGroups = Set(
+            groupRange
+                .map { updated[$0] }
+                .compactMap(groupProxies(in:))
+                .flatMap(flowListItems)
+                .map(MihomoYAMLConfigParser.unquote)
+                .filter { Self.conventionalSubgroups[$0] != nil && !groupNames.contains($0) }
+        )
+        let validReferences = groupNames
+            .union(proxyNames)
+            .union(nodes.map(\.name))
+            .union(missingConventionalGroups)
+        for index in groupRange where updated.indices.contains(index) {
+            if let (_, rewritten) = selectorGroupLine(
+                updated[index],
+                adding: nodes,
+                validReferences: validReferences
+            ) {
+                updated[index] = rewritten
+            }
+        }
+        if !missingConventionalGroups.isEmpty {
+            let generated = missingConventionalGroups
+                .sorted { lhs, rhs in
+                    Self.conventionalSubgroupOrder[lhs, default: .max] <
+                    Self.conventionalSubgroupOrder[rhs, default: .max]
+                }
+                .map { renderConventionalSubgroup(named: $0, nodes: nodes) }
+            updated.insert(contentsOf: generated, at: groupRange.upperBound)
+        }
+        return updated
+    }
+
+    private static let conventionalSubgroups: [String: String] = [
+        "自动选择": "url-test",
+        "故障转移": "fallback"
+    ]
+
+    private static let conventionalSubgroupOrder: [String: Int] = [
+        "自动选择": 0,
+        "故障转移": 1
+    ]
+
+    private static func renderConventionalSubgroup(named name: String, nodes: [ServerNode]) -> String {
+        let type = conventionalSubgroups[name] ?? "select"
+        let interval = name == "故障转移" ? 7200 : 86400
+        let proxyNames = nodes.map { quoted($0.name) }.joined(separator: ", ")
+        return "    - { name: \(name), type: \(type), proxies: [\(proxyNames)], url: 'http://cp.cloudflare.com/generate_204', interval: \(interval) }"
+    }
+
+    private static func selectorGroupLine(
+        _ line: String,
+        adding nodes: [ServerNode],
+        validReferences: Set<String>
+    ) -> (String, String)? {
+        let indent = line.prefix(while: { $0 == " " || $0 == "\t" })
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("- {"), trimmed.hasSuffix("}") else { return nil }
+
+        let body = String(trimmed.dropFirst(3).dropLast())
+        var fields = MihomoYAMLConfigParser.splitOnCommas(body)
+        var isSelector = false
+        var proxiesIndex: Int?
+        var existingNames = Set<String>()
+        var existingItems: [String] = []
+
+        for (index, field) in fields.enumerated() {
+            guard let pair = MihomoYAMLConfigParser.keyValuePair(in: field) else { continue }
+            switch pair.key {
+            case "type":
+                isSelector = pair.value == "select"
+            case "proxies":
+                proxiesIndex = index
+                existingItems = flowListItems(in: pair.value)
+                existingNames = Set(flowListItems(in: pair.value).map(MihomoYAMLConfigParser.unquote))
+            default:
+                break
+            }
+        }
+
+        guard isSelector, let proxiesIndex else { return nil }
+        let validItems = existingItems.filter {
+            validReferences.contains(MihomoYAMLConfigParser.unquote($0))
+        }
+        let additions = nodes
+            .filter { !existingNames.contains($0.name) }
+            .map { quoted($0.name) }
+        guard validItems != existingItems || !additions.isEmpty else { return nil }
+
+        fields[proxiesIndex] = "proxies: [\((validItems + additions).joined(separator: ", "))]"
+        let proxyValue = String(fields[proxiesIndex].dropFirst("proxies:".count))
+            .trimmingCharacters(in: .whitespaces)
+        return (proxyValue, "\(indent)- {\(fields.joined(separator: ", "))}")
+    }
+
+    private static func groupName(in line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("- {"), trimmed.hasSuffix("}") else { return nil }
+
+        let body = String(trimmed.dropFirst(3).dropLast())
+        return MihomoYAMLConfigParser.splitOnCommas(body)
+            .compactMap { MihomoYAMLConfigParser.keyValuePair(in: $0) }
+            .first { $0.key == "name" }?
+            .value
+    }
+
+    private static func groupProxies(in line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("- {"), trimmed.hasSuffix("}") else { return nil }
+
+        let body = String(trimmed.dropFirst(3).dropLast())
+        return MihomoYAMLConfigParser.splitOnCommas(body)
+            .compactMap { MihomoYAMLConfigParser.keyValuePair(in: $0) }
+            .first { $0.key == "proxies" }?
+            .value
+    }
+
+    private static func flowListItems(in value: String) -> [String] {
+        let trimmed = value.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("["), trimmed.hasSuffix("]") else { return [] }
+        let body = String(trimmed.dropFirst().dropLast())
+        return MihomoYAMLConfigParser.splitOnCommas(body).filter { !$0.isEmpty }
     }
 
     private static func sectionRange(named name: String, in lines: [String]) -> Range<Int>? {

@@ -37,7 +37,8 @@ public struct GeoDataStore {
     /// Ship these in the app bundle; each name must match the file exactly, since
     /// that is what the core looks for in its home directory.
     public static let bundledGeoFiles: [(resource: String, extension: String)] = [
-        ("Country", "mmdb")
+        ("Country", "mmdb"),
+        ("GeoSite", "dat")
     ]
 
     private func installIfNeeded(_ file: (resource: String, extension: String), bundle: Bundle) -> Bool {

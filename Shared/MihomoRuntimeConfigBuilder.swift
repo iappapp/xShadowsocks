@@ -61,7 +61,7 @@ public enum MihomoRuntimeConfigBuilder {
             "mixed-port: \(mixedPort)",
             "socks-port: \(mixedPort + 1)",
             "allow-lan: \(allowLan)",
-            "bind-address: \(allowLan ? "*" : "127.0.0.1")",
+            "bind-address: \(allowLan ? "\"*\"" : "127.0.0.1")",
             "mode: \(routingMode.mihomoValue)",
             "log-level: warning",
             "ipv6: \(ipv6Enabled)",

@@ -86,7 +86,7 @@ struct MihomoRuntimeConfigBuilderTests {
         #expect(output.contains("mixed-port: 8123"))
         #expect(output.contains("socks-port: 8124"))
         #expect(output.contains("allow-lan: true"))
-        #expect(output.contains("bind-address: *"))
+        #expect(output.contains("bind-address: \"*\""))
     }
 
     @Test func keepsUserDNSConfiguration() {

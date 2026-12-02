@@ -38,3 +38,25 @@ struct ConfigSourceModel: Identifiable, Equatable, Codable {
     }
 }
 
+extension Array where Element == ConfigSourceModel {
+    /// Repairs YAML saved by builds before the empty-array merge fix.
+    ///
+    /// Those builds produced `proxies: []` followed by indented list items, which is
+    /// invalid YAML. Re-running the injector over the persisted source repairs it in
+    /// place; the result is persisted by the caller when this returns true.
+    mutating func repairLegacyYAMLConfigIfNeeded() -> Bool {
+        var changed = false
+
+        for index in indices where !self[index].nodes.isEmpty {
+            guard let yaml = self[index].yamlConfig else { continue }
+            let repaired = MihomoYAMLProxyInjector.injecting(self[index].nodes, into: yaml)
+            if repaired != yaml {
+                self[index].yamlConfig = repaired
+                changed = true
+            }
+        }
+
+        return changed
+    }
+}
+
