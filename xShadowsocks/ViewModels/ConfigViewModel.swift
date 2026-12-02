@@ -85,7 +85,7 @@ final class ConfigViewModel: ObservableObject {
             // If the core is running and this import replaced the active config, pick the
             // new file up now instead of leaving the user on the old nodes.
             if MihomoConfigFileStore.activeFileName == fileName {
-                await ProxyControl.reload()
+                LocalProxyHost.shared.reloadIfRunning()
             }
 
             return true

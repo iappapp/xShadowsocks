@@ -1,9 +1,9 @@
 import Foundation
 
-// MARK: - Parser A: Base64-decoded proxy URI list
+// MARK: - Node decoder
 //
-// Input  : the Base64-decoded text from a subscription URL
-// Format : one proxy URI per line
+// Input  : proxy share URIs, one per line (plain or already Base64-decoded)
+// Format :
 //
 //   vless://<uuid>@<host>:<port>?encryption=none&security=tls&sni=...&flow=xtls-rprx-vision#🇭🇰 香港 01
 //   anytls://<password>@<host>:<port>?sni=...&fp=chrome#🇭🇰 香港 01
@@ -11,9 +11,9 @@ import Foundation
 // The fragment after '#' becomes the node display name.
 // Falls back to the hostname when no fragment is present.
 
-enum ProxyURIParser {
-    static func parse(_ decodedText: String) -> [ServerNode] {
-        let lines = decodedText
+enum NodeDecoder {
+    static func decode(_ text: String) -> [ServerNode] {
+        let lines = text
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }

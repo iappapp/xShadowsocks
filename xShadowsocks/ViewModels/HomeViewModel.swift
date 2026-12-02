@@ -242,7 +242,7 @@ final class HomeViewModel: ObservableObject {
                     let node = currentNodes[index]
                     index += 1
                     group.addTask {
-                        let latency = await NodeLatencyProbe.measure(host: node.host, port: node.port)
+                        let latency = await NodeLatencyService.measure(host: node.host, port: node.port)
                         return (node.id, latency)
                     }
                 }

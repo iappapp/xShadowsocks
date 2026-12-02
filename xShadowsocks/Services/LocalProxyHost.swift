@@ -51,6 +51,18 @@ public final class LocalProxyHost {
         try MihomoCoreHost.shared.reload()
     }
 
+    /// Hot-reloads a running core so settings and re-imports take effect without a
+    /// reconnect. Does nothing while the core is stopped.
+    public func reloadIfRunning() {
+        guard isRunning else { return }
+        do {
+            try reload()
+            logger.info("core reloaded")
+        } catch {
+            logger.error("core reload failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     // MARK: - Traffic
 
     private func startTrafficMonitor() {

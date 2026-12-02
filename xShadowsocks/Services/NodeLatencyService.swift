@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-enum NodeLatencyProbe {
+enum NodeLatencyService {
     /// TCP connect RTT to the node host/port (display-only latency).
     static func measure(host: String, port: Int, timeout: TimeInterval = 4) async -> Int {
         let start = Date()

@@ -48,7 +48,7 @@
 | 类型 | 职责 |
 |---|---|
 | `SubscriptionPayloadDecoder` | 判别载荷是明文 YAML 还是 Base64 编码 YAML |
-| `ProxyURIParser` | 解析 `vless://` 与 `anytls://` 节点 URI |
+| `NodeDecoder` | 解析 `vless://` 与 `anytls://` 节点 URI |
 | `MihomoProxyListParser` | 扫描 YAML `proxies:`，为首页提供节点元数据 |
 | `MihomoProxyListInjector` | 将节点列表请求中缺失的节点合并进 YAML `proxies:`，保证分组引用可解析 |
 

@@ -88,20 +88,20 @@ struct SettingsTabView: View {
         .onChange(of: viewModel.allowCellular) { _, _ in viewModel.persist() }
         .onChange(of: viewModel.allowLANAccess) { _, _ in
             viewModel.persist()
-            Task { await ProxyControl.reload() }
+            LocalProxyHost.shared.reloadIfRunning()
         }
         .onChange(of: viewModel.preferIPv6) { _, _ in
             viewModel.persist()
-            Task { await ProxyControl.reload() }
+            LocalProxyHost.shared.reloadIfRunning()
         }
         .onChange(of: viewModel.routeMode) { _, _ in
             viewModel.persist()
-            Task { await ProxyControl.reload() }
+            LocalProxyHost.shared.reloadIfRunning()
         }
         .onChange(of: viewModel.proxyPortText) { _, newValue in
             viewModel.handleProxyPortInputChange(newValue)
             viewModel.persist()
-            Task { await ProxyControl.reload() }
+            LocalProxyHost.shared.reloadIfRunning()
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)

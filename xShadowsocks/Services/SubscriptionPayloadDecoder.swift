@@ -31,7 +31,7 @@ enum SubscriptionPayloadDecoder {
         }
 
         if let decoded = decodeBase64(trimmed) {
-            let nodes = ProxyURIParser.parse(decoded)
+            let nodes = NodeDecoder.decode(decoded)
             if !nodes.isEmpty { return .nodeList(nodes) }
         }
 
