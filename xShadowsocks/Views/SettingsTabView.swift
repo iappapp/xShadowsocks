@@ -10,23 +10,11 @@ struct SettingsTabView: View {
     var body: some View {
         Form {
             Section {
-                Picker("代理方式", selection: $viewModel.proxyMode) {
-                    ForEach(ProxyMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-                .pickerStyle(.inline)
-                .disabled(!viewModel.isTunnelAvailable)
-
-                Text(viewModel.proxyMode.detail)
+                Text("本地代理")
+                    .font(.headline)
+                Text("Mihomo 在 App 内运行，指向本机端口的客户端流量会被代理。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-
-                if !viewModel.isTunnelAvailable {
-                    Text("系统 VPN 需要付费开发者账号签名扩展，当前构建未包含隧道扩展。")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                }
             } header: {
                 Text("代理方式")
             }
@@ -98,7 +86,6 @@ struct SettingsTabView: View {
         .onChange(of: viewModel.updateInterval) { _, _ in viewModel.persist() }
         .onChange(of: viewModel.updateOnLaunch) { _, _ in viewModel.persist() }
         .onChange(of: viewModel.allowCellular) { _, _ in viewModel.persist() }
-        .onChange(of: viewModel.proxyMode) { _, _ in viewModel.persist() }
         .onChange(of: viewModel.allowLANAccess) { _, _ in
             viewModel.persist()
             Task { await ProxyControl.reload() }

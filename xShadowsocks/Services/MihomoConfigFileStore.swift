@@ -2,13 +2,13 @@ import Foundation
 
 /// Shared path + helpers for the mihomo YAML config files the user imported.
 ///
-/// Files live in the App Group working directory (see `MihomoSharedPaths`) because
-/// the packet-tunnel extension is the process that hands them to the core. The
-/// active filename is persisted in `AppGroupStore` so the app, the extension and
-/// the browser proxy-port reader all agree on which file is in use.
+/// Files live in the app-owned working directory (see `MihomoSharedPaths`). The
+/// active filename is persisted in `AppGroupStore` so the app and the browser
+/// proxy-port reader agree on which file is in use.
 ///
-/// Note this is *not* the file the core is started with: the extension derives
-/// `runtime.yaml` from it at start time. See `MihomoRuntimeConfigBuilder`.
+/// This is the file the core is started with: the app rewrites the imported YAML in
+/// place with its app-owned top-level keys before starting. See
+/// `MihomoRuntimeConfigBuilder`.
 enum MihomoConfigFileStore {
     /// Filename used for the built-in default template (restore-defaults).
     static let defaultTemplateFileName = "default.yaml"
@@ -100,8 +100,16 @@ enum MihomoConfigFileStore {
         FileManager.default.fileExists(atPath: fileURL(forFileName: fileName).path)
     }
 
-    /// Some subscription endpoints return YAML with tabs in indentation or a BOM.
-    /// go-yaml rejects tabs as indentation, so normalize only whitespace syntax.
+    /// Unicode spaces that appear in YAML indentation on some subscriptions.
+    private static let unicodeIndentSpaces: Set<Character> = [
+        "\u{00A0}", "\u{2000}", "\u{2001}", "\u{2002}", "\u{2003}",
+        "\u{2004}", "\u{2005}", "\u{2006}", "\u{2007}", "\u{2008}",
+        "\u{2009}", "\u{200A}", "\u{202F}", "\u{205F}", "\u{3000}"
+    ]
+
+    /// Some subscription endpoints return YAML with tabs, Unicode spaces in
+    /// indentation, a BOM, or curly quotes. go-yaml rejects those as YAML
+    /// syntax, so normalize only whitespace/quote syntax.
     static func normalizeForMihomoYAML(_ yaml: String) -> String {
         var text = yaml
             .replacingOccurrences(of: "\r\n", with: "\n")
@@ -124,9 +132,20 @@ enum MihomoConfigFileStore {
                         result.append(character)
                         continue
                     }
+                    if unicodeIndentSpaces.contains(character) {
+                        result.append(" ")
+                        continue
+                    }
                     isIndent = false
                 }
-                result.append(character)
+                switch character {
+                case "\u{201C}", "\u{201D}", "\u{201E}", "\u{FF02}":
+                    result.append("\"")
+                case "\u{2018}", "\u{2019}", "\u{201A}", "\u{FF07}":
+                    result.append("'")
+                default:
+                    result.append(character)
+                }
             }
             return result
         }

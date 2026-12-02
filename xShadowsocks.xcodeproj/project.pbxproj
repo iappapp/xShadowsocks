@@ -9,9 +9,6 @@
 /* Begin PBXBuildFile section */
 		042C3A0C2F592258009C7F46 /* MihomoCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 042C3A0B2F592258009C7F46 /* MihomoCore.xcframework */; };
 		042C3A0D2F592258009C7F46 /* MihomoCore.xcframework in CopyFiles */ = {isa = PBXBuildFile; fileRef = 042C3A0B2F592258009C7F46 /* MihomoCore.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		042C3A1A2F6B1001009C7F46 /* MihomoCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 042C3A0B2F592258009C7F46 /* MihomoCore.xcframework */; };
-		042C3A1B2F6B1001009C7F46 /* MihomoCore.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 042C3A0B2F592258009C7F46 /* MihomoCore.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		042FC7FF2F556E6500904641 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 042FC7FE2F556E6500904641 /* NetworkExtension.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -35,36 +32,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		042C3A1D2F6B1001009C7F46 /* Embed Frameworks */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (
-				042C3A1B2F6B1001009C7F46 /* MihomoCore.xcframework in Embed Frameworks */,
-			);
-			name = "Embed Frameworks";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		042C3A0B2F592258009C7F46 /* MihomoCore.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = MihomoCore.xcframework; sourceTree = "<group>"; };
 		042FC7CE2F556E1B00904641 /* xShadowsocks.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = xShadowsocks.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		042FC7DB2F556E1E00904641 /* xShadowsocksTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = xShadowsocksTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		042FC7FC2F556E6500904641 /* xPacketTunnel.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = xPacketTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		042FC7FE2F556E6500904641 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = System/Library/Frameworks/NetworkExtension.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
-
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		042FC8082F556E6500904641 /* Exceptions for "xPacketTunnel" folder in "xPacketTunnel" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = 042FC7FB2F556E6500904641 /* xPacketTunnel */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		042C3A1E2F6B1001009C7F46 /* Shared */ = {
@@ -80,14 +54,6 @@
 		042FC7DE2F556E1E00904641 /* xShadowsocksTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = xShadowsocksTests;
-			sourceTree = "<group>";
-		};
-		042FC8002F556E6500904641 /* xPacketTunnel */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				042FC8082F556E6500904641 /* Exceptions for "xPacketTunnel" folder in "xPacketTunnel" target */,
-			);
-			path = xPacketTunnel;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -108,15 +74,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		042FC7F92F556E6500904641 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				042C3A1A2F6B1001009C7F46 /* MihomoCore.xcframework in Frameworks */,
-				042FC7FF2F556E6500904641 /* NetworkExtension.framework in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -125,9 +82,7 @@
 			children = (
 				042FC7D02F556E1B00904641 /* xShadowsocks */,
 				042FC7DE2F556E1E00904641 /* xShadowsocksTests */,
-				042FC8002F556E6500904641 /* xPacketTunnel */,
 				042C3A1E2F6B1001009C7F46 /* Shared */,
-				042FC7FD2F556E6500904641 /* Frameworks */,
 				042FC7CF2F556E1B00904641 /* Products */,
 				042C3A0B2F592258009C7F46 /* MihomoCore.xcframework */,
 			);
@@ -138,17 +93,8 @@
 			children = (
 				042FC7CE2F556E1B00904641 /* xShadowsocks.app */,
 				042FC7DB2F556E1E00904641 /* xShadowsocksTests.xctest */,
-				042FC7FC2F556E6500904641 /* xPacketTunnel.appex */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		042FC7FD2F556E6500904641 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				042FC7FE2F556E6500904641 /* NetworkExtension.framework */,
-			);
-			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -201,30 +147,6 @@
 			productReference = 042FC7DB2F556E1E00904641 /* xShadowsocksTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		042FC7FB2F556E6500904641 /* xPacketTunnel */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 042FC8092F556E6500904641 /* Build configuration list for PBXNativeTarget "xPacketTunnel" */;
-			buildPhases = (
-				042FC7F82F556E6500904641 /* Sources */,
-				042FC7F92F556E6500904641 /* Frameworks */,
-				042C3A1D2F6B1001009C7F46 /* Embed Frameworks */,
-				042FC7FA2F556E6500904641 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				042C3A1E2F6B1001009C7F46 /* Shared */,
-				042FC8002F556E6500904641 /* xPacketTunnel */,
-			);
-			name = xPacketTunnel;
-			packageProductDependencies = (
-			);
-			productName = xPacketTunnel;
-			productReference = 042FC7FC2F556E6500904641 /* xPacketTunnel.appex */;
-			productType = "com.apple.product-type.app-extension";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -241,9 +163,6 @@
 					042FC7DA2F556E1E00904641 = {
 						CreatedOnToolsVersion = 16.4;
 						TestTargetID = 042FC7CD2F556E1B00904641;
-					};
-					042FC7FB2F556E6500904641 = {
-						CreatedOnToolsVersion = 16.4;
 					};
 				};
 			};
@@ -263,7 +182,6 @@
 			targets = (
 				042FC7CD2F556E1B00904641 /* xShadowsocks */,
 				042FC7DA2F556E1E00904641 /* xShadowsocksTests */,
-				042FC7FB2F556E6500904641 /* xPacketTunnel */,
 			);
 		};
 /* End PBXProject section */
@@ -283,13 +201,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		042FC7FA2F556E6500904641 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -301,13 +212,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		042FC7D72F556E1E00904641 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		042FC7F82F556E6500904641 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -473,7 +377,7 @@
 					"@loader_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.github.iappapp.xShadowsocks;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistarfish.xShadowsocks;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -513,7 +417,7 @@
 					"@loader_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.github.iappapp.xShadowsocks;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistarfish.xShadowsocks;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -537,8 +441,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.github.iappapp.xShadowsocksTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistarfish.xShadowsocksTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -557,68 +464,15 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.github.iappapp.xShadowsocksTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistarfish.xShadowsocksTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/xShadowsocks.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/xShadowsocks";
-			};
-			name = Release;
-		};
-		042FC80A2F556E6500904641 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = xPacketTunnel/xPacketTunnel.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = WW6T35AQKP;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = xPacketTunnel/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = xPacketTunnel;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.github.iappapp.xShadowsocks.xPacketTunnel;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "";
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		042FC80B2F556E6500904641 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = xPacketTunnel/xPacketTunnel.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = WW6T35AQKP;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = xPacketTunnel/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = xPacketTunnel;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.github.iappapp.xShadowsocks.xPacketTunnel;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "";
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -648,15 +502,6 @@
 			buildConfigurations = (
 				042FC7F32F556E1E00904641 /* Debug */,
 				042FC7F42F556E1E00904641 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		042FC8092F556E6500904641 /* Build configuration list for PBXNativeTarget "xPacketTunnel" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				042FC80A2F556E6500904641 /* Debug */,
-				042FC80B2F556E6500904641 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

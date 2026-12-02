@@ -1,5 +1,4 @@
 import Foundation
-import NetworkExtension
 import os
 
 @MainActor
@@ -7,7 +6,7 @@ final class HomeViewModel: ObservableObject {
     /// User intent, bound to the toggle.
     @Published var wantsProxy: Bool = false
     /// Actual running state, never written optimistically.
-    @Published private(set) var tunnelState: TunnelState = .disconnected
+    @Published private(set) var proxyState: ProxyState = .disconnected
     @Published var proxyErrorMessage: String?
     @Published var routeMode: RouteMode = .configuration
     @Published var isTesting = false
@@ -16,14 +15,15 @@ final class HomeViewModel: ObservableObject {
     @Published var nodes: [ServerNode] = []
     @Published var selectedNodeID: UUID?
 
-    private let logger = Logger(subsystem: "com.github.iappapp.xShadowsocks", category: "HomeViewModel")
+    private let logger = Logger(subsystem: "com.aistarfish.xShadowsocks", category: "HomeViewModel")
     private let configSourcesKey = "config_sources"
     private let isPreviewMode: Bool
     private let store = AppGroupStore.shared
-    private var statusObserver: NSObjectProtocol?
     private var isApplying = false
+    /// The node whose selection was last pushed to the running core.
+    private var lastSyncedNodeID: UUID?
 
-    enum TunnelState: Equatable {
+    enum ProxyState: Equatable {
         case disconnected
         case connecting
         case connected
@@ -34,34 +34,7 @@ final class HomeViewModel: ObservableObject {
     init(isPreviewMode: Bool = false) {
         self.isPreviewMode = isPreviewMode
         guard !isPreviewMode else { return }
-        observeTunnelStatus()
-        Task { await refreshTunnelState() }
-    }
-
-    deinit {
-        if let statusObserver {
-            NotificationCenter.default.removeObserver(statusObserver)
-        }
-    }
-
-    // MARK: - Mode
-
-    /// Which host the core runs in. The tunnel is only usable when the app was signed
-    /// with the Network Extension entitlement *and* the extension is embedded; both
-    /// require a paid account, so on a free account the app stays on loopback.
-    var isTunnelAvailable: Bool { TunnelManager.isExtensionEmbedded }
-
-    /// Persisted preference; forced to loopback when the tunnel cannot run.
-    var proxyMode: ProxyMode {
-        get {
-            guard isTunnelAvailable else { return .loopback }
-            let raw = store.loadString(forKey: store.proxyModeKey, default: ProxyMode.loopback.rawValue)
-            return ProxyMode(rawValue: raw) ?? .loopback
-        }
-        set {
-            store.saveValue(newValue.rawValue, forKey: store.proxyModeKey)
-            objectWillChange.send()
-        }
+        Task { await refreshProxyState() }
     }
 
     // MARK: - Derived state
@@ -86,13 +59,13 @@ final class HomeViewModel: ObservableObject {
     }
 
     var isApplyingProxyState: Bool {
-        isApplying || tunnelState == .connecting || tunnelState == .disconnecting
+        isApplying || proxyState == .connecting || proxyState == .disconnecting
     }
 
     var proxyStatusText: String {
-        switch tunnelState {
+        switch proxyState {
         case .connected:
-            return proxyMode == .tunnel ? "已连接（系统 VPN）" : "已连接（本地 \(LocalProxyHost.shared.proxyPort)）"
+            return "已连接（本地 \(LocalProxyHost.shared.proxyPort)）"
         case .connecting:
             return "连接中"
         case .disconnecting:
@@ -111,7 +84,7 @@ final class HomeViewModel: ObservableObject {
         loadConfigSourcesFromStore()
         ensureSelectedSourceAndNode()
         routeMode = loadRouteModeFromSettings()
-        Task { await refreshTunnelState() }
+        Task { await refreshProxyState() }
     }
 
     func persistRouteMode() {
@@ -120,7 +93,9 @@ final class HomeViewModel: ObservableObject {
     }
 
     func selectNode(_ node: ServerNode) {
+        let previousNodeID = selectedNodeID
         selectedNodeID = node.id
+        Task { await switchRuntimeNode(to: node, restoring: previousNodeID) }
     }
 
     func selectSource(_ source: ConfigSourceModel) {
@@ -137,9 +112,25 @@ final class HomeViewModel: ObservableObject {
 
     // MARK: - Connect / disconnect
 
-    /// Called when the user flips the toggle. `apply(status:)` also writes `wantsProxy`,
-    /// so this reconciles rather than acting unconditionally — otherwise a status
-    /// notification could restart a session that is already up.
+    /// Pushes the selection to the running core through mihomo's external controller.
+    /// A tap updates the UI immediately and rolls back only on failure; the
+    /// post-connect sync passes nil because there is nothing to restore.
+    private func switchRuntimeNode(to node: ServerNode, restoring previousNodeID: UUID?) async {
+        guard !isPreviewMode, proxyState == .connected else { return }
+
+        do {
+            try await MihomoCoreHost.shared.selectProxy(named: node.name)
+            lastSyncedNodeID = node.id
+            logger.info("switched to node \(node.name, privacy: .public)")
+        } catch {
+            if let previousNodeID, previousNodeID != node.id {
+                selectedNodeID = previousNodeID
+            }
+            proxyErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Called when the user flips the toggle.
     func setProxyEnabled(_ enabled: Bool) {
         guard !isApplying else { return }
         wantsProxy = enabled
@@ -151,8 +142,8 @@ final class HomeViewModel: ObservableObject {
         guard !isApplying else { return }
 
         // Already where the user wants to be — nothing to do.
-        if wantsProxy, tunnelState == .connected || tunnelState == .connecting { return }
-        if !wantsProxy, tunnelState == .disconnected || tunnelState == .disconnecting { return }
+        if wantsProxy, proxyState == .connected || proxyState == .connecting { return }
+        if !wantsProxy, proxyState == .disconnected || proxyState == .disconnecting { return }
 
         isApplying = true
         defer { isApplying = false }
@@ -183,97 +174,48 @@ final class HomeViewModel: ObservableObject {
         }
         MihomoConfigFileStore.activeFileName = fileName
 
-        let userYAML = MihomoConfigFileStore.loadText(forFileName: fileName) ?? ""
+        guard MihomoConfigFileStore.fileExists(forFileName: fileName) else {
+            proxyState = .failed("找不到配置文件: \(fileName)")
+            wantsProxy = false
+            proxyErrorMessage = "找不到配置文件: \(fileName)"
+            return
+        }
 
-        switch proxyMode {
-        case .loopback:
-            tunnelState = .connecting
-            do {
-                try LocalProxyHost.shared.start(userYAML: userYAML)
-                tunnelState = .connected
-            } catch {
-                tunnelState = .failed(error.localizedDescription)
-                wantsProxy = false
-                proxyErrorMessage = error.localizedDescription
-            }
-
-        case .tunnel:
-            do {
-                try await TunnelManager.shared.start(activeConfigFileName: fileName)
-                // The real state arrives through `NEVPNStatusDidChange`.
-                tunnelState = .connecting
-            } catch {
-                tunnelState = .failed(error.localizedDescription)
-                wantsProxy = false
-                proxyErrorMessage = "系统 VPN 启动失败：\(error.localizedDescription)"
-            }
+        proxyState = .connecting
+        do {
+            try LocalProxyHost.shared.start(configFileName: fileName)
+            proxyState = .connected
+            syncRuntimeSelection()
+        } catch {
+            proxyState = .failed(error.localizedDescription)
+            wantsProxy = false
+            proxyErrorMessage = error.localizedDescription
         }
     }
 
     private func stop() async {
-        switch proxyMode {
-        case .loopback:
-            tunnelState = .disconnecting
-            LocalProxyHost.shared.stop()
-            tunnelState = .disconnected
-
-        case .tunnel:
-            tunnelState = .disconnecting
-            do {
-                try await TunnelManager.shared.stop()
-            } catch {
-                proxyErrorMessage = error.localizedDescription
-            }
-        }
+        proxyState = .disconnecting
+        LocalProxyHost.shared.stop()
+        proxyState = .disconnected
+        lastSyncedNodeID = nil
     }
 
-    func refreshTunnelState() async {
+    func refreshProxyState() async {
         guard !isPreviewMode else { return }
 
-        switch proxyMode {
-        case .loopback:
-            // The app owns the core, so its own flag is the truth.
-            tunnelState = LocalProxyHost.shared.isRunning ? .connected : .disconnected
-            wantsProxy = LocalProxyHost.shared.isRunning
-
-        case .tunnel:
-            guard let manager = await TunnelManager.shared.existingManager() else {
-                tunnelState = .disconnected
-                return
-            }
-            apply(status: manager.connection.status)
+        let isRunning = LocalProxyHost.shared.isRunning
+        proxyState = isRunning ? .connected : .disconnected
+        wantsProxy = isRunning
+        if isRunning {
+            syncRuntimeSelection()
         }
     }
 
-    private func observeTunnelStatus() {
-        statusObserver = NotificationCenter.default.addObserver(
-            forName: .NEVPNStatusDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let connection = notification.object as? NEVPNConnection else { return }
-            Task { @MainActor in
-                guard let self, self.proxyMode == .tunnel else { return }
-                self.apply(status: connection.status)
-            }
-        }
-    }
-
-    private func apply(status: NEVPNStatus) {
-        switch status {
-        case .connected:
-            tunnelState = .connected
-            wantsProxy = true
-        case .connecting, .reasserting:
-            tunnelState = .connecting
-        case .disconnecting:
-            tunnelState = .disconnecting
-        case .disconnected, .invalid:
-            tunnelState = .disconnected
-            wantsProxy = false
-        @unknown default:
-            tunnelState = .disconnected
-        }
+    /// Applies the UI's selected node to the core once it is running, so the
+    /// selector left over in the YAML does not decide for the user.
+    private func syncRuntimeSelection() {
+        guard let node = selectedNode, node.id != lastSyncedNodeID else { return }
+        Task { await switchRuntimeNode(to: node, restoring: nil) }
     }
 
     // MARK: - Connectivity test
@@ -440,7 +382,7 @@ extension HomeViewModel {
         viewModel.selectedNodeID = viewModel.nodes.first?.id
         viewModel.routeMode = .proxy
         viewModel.wantsProxy = true
-        viewModel.tunnelState = .connected
+        viewModel.proxyState = .connected
         return viewModel
     }
 }

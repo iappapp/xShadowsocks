@@ -1,18 +1,17 @@
 import Foundation
 import os
 
-/// Keeps the GeoIP database next to the runtime config, in the App Group workdir the
-/// core is started with.
+/// Keeps the GeoIP database next to the runtime config, in the workdir the core is
+/// started with.
 ///
 /// A subscription using `GEOIP,CN,...` rules makes the core look for `Country.mmdb`
-/// in its home directory; if it is missing mihomo tries to download it, which inside
-/// a Network Extension is both slow and unreliable. The bundled copy is therefore
-/// installed by the app before the tunnel starts, and re-checked by the extension.
+/// in its home directory; if it is missing mihomo tries to download it, which is slow
+/// and unreliable. The bundled copy is therefore installed before the core starts.
 ///
 /// There is no download path on purpose — the database is versioned with the app.
 public struct GeoDataStore {
     private static let logger = Logger(
-        subsystem: "com.github.iappapp.xShadowsocks",
+        subsystem: "com.aistarfish.xShadowsocks",
         category: "GeoDataStore"
     )
 
@@ -22,7 +21,7 @@ public struct GeoDataStore {
         self.fileManager = fileManager
     }
 
-    /// Copies every bundled geo database that is missing from the shared workdir.
+    /// Copies every bundled geo database that is missing from the working directory.
     /// Returns the names that could not be installed.
     @discardableResult
     public func ensureAvailable(bundle: Bundle = .main) -> [String] {
@@ -55,8 +54,7 @@ public struct GeoDataStore {
         }
 
         do {
-            // Stage then move, so a concurrently starting tunnel never reads a
-            // half-written database.
+            // Stage then move so the core never reads a half-written database.
             let staging = destination.appendingPathExtension("staging")
             try? fileManager.removeItem(at: staging)
             try fileManager.copyItem(at: source, to: staging)

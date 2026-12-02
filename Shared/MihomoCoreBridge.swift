@@ -34,8 +34,8 @@ public final class MihomoCoreBridge {
         }
     }
 
-    private let logger = Logger(subsystem: "com.github.iappapp.xShadowsocks", category: "MihomoCoreBridge")
-    private let queue = DispatchQueue(label: "com.github.iappapp.xShadowsocks.mihomo-core")
+    private let logger = Logger(subsystem: "com.aistarfish.xShadowsocks", category: "MihomoCoreBridge")
+    private let queue = DispatchQueue(label: "com.aistarfish.xShadowsocks.mihomo-core")
 
     private init() {}
 

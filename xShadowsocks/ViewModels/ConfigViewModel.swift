@@ -55,16 +55,19 @@ final class ConfigViewModel: ObservableObject {
                 throw SubscriptionNodeImportError.requiresYAMLConfig
             }
 
-            // The downloaded config is used verbatim: the nodes are only for display.
+            // The ClashX payload is frequently a template whose groups list the full
+            // catalogue while `proxies:` carries no (or few) nodes. Merge the node-list
+            // pass in so every group reference resolves before mihomo parses it.
+            let mergedYAML = MihomoYAMLProxyInjector.injecting(result.nodes, into: yaml)
             let fileName = MihomoConfigFileStore.fileName(forConfigName: trimmedName)
-            try MihomoConfigFileStore.save(yaml, as: fileName)
+            try MihomoConfigFileStore.save(mergedYAML, as: fileName)
 
             let source = ConfigSourceModel(
                 name: result.sourceName,
                 url: result.sourceURL,
                 nodes: result.nodes,
                 updatedAt: Date(),
-                yamlConfig: yaml,
+                yamlConfig: mergedYAML,
                 fileName: fileName
             )
             // Replace an existing source with the same filename (a re-import), keeping
@@ -83,7 +86,7 @@ final class ConfigViewModel: ObservableObject {
             persistSourceState()
             refreshLocalConfigFile()
 
-            // If the tunnel is up and this import replaced the running config, pick the
+            // If the core is running and this import replaced the active config, pick the
             // new file up now instead of leaving the user on the old nodes.
             if MihomoConfigFileStore.activeFileName == fileName {
                 await ProxyControl.reload()
@@ -101,7 +104,7 @@ final class ConfigViewModel: ObservableObject {
         configSources.remove(at: index)
 
         if let fileName = source.fileName, MihomoConfigFileStore.activeFileName == fileName {
-            // Fall back to another config so the tunnel is never pointed at a file
+        // Fall back to another config so the core is never pointed at a file
             // that no longer exists.
             let fallback = configSources.first?.fileName ?? MihomoConfigFileStore.defaultTemplateFileName
             MihomoConfigFileStore.activeFileName = fallback
@@ -159,8 +162,8 @@ final class ConfigViewModel: ObservableObject {
         try MihomoConfigFileStore.save(contents, as: fileName)
     }
 
-    /// Used when the user has not imported a subscription yet. The tunnel forces
-    /// `tun`/`external-controller`/`ipv6` itself, so nothing tunnel-related belongs here.
+    /// Used when the user has not imported a subscription yet. The runtime config
+    /// builder forces the listener keys itself, so they do not belong here.
     private var defaultTemplate: String {
         """
         mode: rule

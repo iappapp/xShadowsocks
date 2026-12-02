@@ -2,18 +2,15 @@ import SwiftUI
 
 #if !targetEnvironment(simulator)
 import WebKit
+import Network
 #endif
 
 // MARK: - Proxy browser
 
-/// A web view used to sanity-check local proxy mode.
+/// A web view used to sanity-check the local proxy.
 ///
-/// In loopback mode the core listens on this device, so the web view is pointed at that
-/// port through `WKWebsiteDataStore.proxyConfigurations` — no URL rewriting or JS
-/// patching, and the traffic demonstrably goes through mihomo. In tunnel mode the
-/// default route already carries this app's traffic, so no proxy configuration is
-/// needed (and pointing at the port would be wrong: that listener belongs to the
-/// extension process).
+/// The core listens on loopback, so the web view is pointed at that port through
+/// `WKWebsiteDataStore.proxyConfigurations` — no URL rewriting or JS patching.
 struct ProxyBrowserView: View {
     #if targetEnvironment(simulator)
     var body: some View {
@@ -54,10 +51,8 @@ struct ProxyBrowserView: View {
                     isLoading: $isLoading,
                     errorMessage: $errorMessage,
                     loadToken: loadToken,
-                    proxyEndpoint: proxyEndpoint
+                    proxyEndpoint: proxyEndpoint,
                 )
-                // The proxy is a property of the web view's data store, so switching
-                // modes rebuilds the view rather than reusing it.
                 .id(proxyEndpoint)
                 .edgesIgnoringSafeArea(.bottom)
 
@@ -116,8 +111,7 @@ struct ProxyBrowserView: View {
 
 /// Where the in-app browser should send its traffic.
 enum LocalProxyEndpoint: Hashable {
-    /// No proxy configuration: the system routes the request, through the tunnel when
-    /// one is active.
+    /// No proxy configuration; traffic leaves directly.
     case direct
     /// Talk to the core running in this process.
     case httpConnect(host: String, port: Int)
@@ -131,7 +125,7 @@ enum LocalProxyEndpoint: Hashable {
     var description: String {
         switch self {
         case .direct:
-            return "未启用本地代理，流量由系统路由"
+            return "未启用本地代理，流量直接访问"
         case .httpConnect(let host, let port):
             return "经本地代理 \(host):\(port)"
         }
@@ -235,11 +229,6 @@ struct ProxyWebView: UIViewRepresentable {
         }
     }
 
-    /// The data store is rebuilt per web view because `proxyConfigurations` is a
-    /// property of the data store, not of a request — the proxy cannot be swapped on an
-    /// existing view. `updateUIView` therefore compares the endpoint and lets SwiftUI
-    /// recreate the view when it changes (the endpoint is part of the view's identity
-    /// through `id`).
     private func makeConfiguration() -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true

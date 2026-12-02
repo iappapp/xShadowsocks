@@ -1,12 +1,11 @@
 import Foundation
-import NetworkExtension
 
 @MainActor
 final class DataViewModel: ObservableObject {
-    @Published var uploadToday: Double = 0
-    @Published var downloadToday: Double = 0
-    @Published var liveUpload: Double = 0
-    @Published var liveDownload: Double = 0
+    @Published var uploadToday = 0.0
+    @Published var downloadToday = 0.0
+    @Published var liveUpload = 0.0
+    @Published var liveDownload = 0.0
     @Published var isConnected = false
 
     private let isPreviewMode: Bool
@@ -23,35 +22,23 @@ final class DataViewModel: ObservableObject {
 
     deinit {
         refreshTimer?.invalidate()
-        NotificationCenter.default.removeObserver(self)
     }
 
     func onAppear() {
         guard !isPreviewMode else { return }
         refresh()
         startTimerIfNeeded()
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(statusChanged),
-            name: .NEVPNStatusDidChange,
-            object: nil
-        )
     }
 
     func onDisappear() {
         guard !isPreviewMode else { return }
         refreshTimer?.invalidate()
         refreshTimer = nil
-        NotificationCenter.default.removeObserver(self, name: .NEVPNStatusDidChange, object: nil)
     }
 
     func reset() {
         store.resetTodayTrafficBytes()
         refresh()
-    }
-
-    @objc private func statusChanged() {
-        Task { @MainActor in await syncLiveState() }
     }
 
     private func startTimerIfNeeded() {
@@ -65,7 +52,7 @@ final class DataViewModel: ObservableObject {
         }
     }
 
-    /// Today's counters come from the store, whichever process wrote them.
+    /// Today's counters are persisted in the app's own defaults.
     private func refresh() {
         guard !isPreviewMode else { return }
         let today = store.loadTodayTrafficBytes()
@@ -73,36 +60,21 @@ final class DataViewModel: ObservableObject {
         downloadToday = bytesToMB(today.download)
     }
 
-    /// Per-session totals for the running core. In loopback mode the app owns the core,
-    /// so it reads them directly; in tunnel mode it asks the extension over
-    /// `sendProviderMessage`.
+    /// Per-session totals come straight from the in-process mihomo API.
     private func syncLiveState() async {
         guard !isPreviewMode else { return }
 
-        let loopbackRunning = LocalProxyHost.shared.isRunning
-        let tunnelConnected = loopbackRunning ? false : await TunnelManager.shared.isConnected()
-        isConnected = loopbackRunning || tunnelConnected
+        isConnected = LocalProxyHost.shared.isRunning
         guard isConnected else {
             liveUpload = 0
             liveDownload = 0
             return
         }
 
-        let totals: (upload: Double, download: Double)
-        if loopbackRunning {
-            await MihomoCoreHost.shared.pollTraffic()
-            totals = MihomoCoreHost.shared.currentSessionTotals()
-        } else {
-            guard let reply = try? await TunnelManager.shared.send(.trafficSnapshot),
-                  let payload = reply.snapshot else {
-                return
-            }
-            totals = (payload.uploadTotal, payload.downloadTotal)
-        }
-
+        await MihomoCoreHost.shared.pollTraffic()
+        let totals = MihomoCoreHost.shared.currentSessionTotals()
         liveUpload = bytesToMB(totals.upload)
         liveDownload = bytesToMB(totals.download)
-        // Both paths flush before answering, so the daily counters moved too.
         refresh()
     }
 

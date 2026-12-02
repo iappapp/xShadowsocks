@@ -10,7 +10,6 @@ final class SettingsViewModel: ObservableObject {
     @Published var preferIPv6 = false
     @Published var routeMode: RouteMode = .configuration
     @Published var proxyPortText = "7890"
-    @Published var proxyMode: ProxyMode = .loopback
 
     @Published var updateMessage: String?
     @Published var showResetAlert = false
@@ -30,11 +29,6 @@ final class SettingsViewModel: ObservableObject {
         static let updateOnLaunch = "settings.subscription.updateOnLaunch"
         static let allowCellular = "settings.network.allowCellular"
     }
-
-    /// The packet-tunnel extension only exists when the app was signed with the Network
-    /// Extension entitlement, which needs a paid developer account. Until then the mode
-    /// picker is disabled rather than pretending the option works.
-    var isTunnelAvailable: Bool { TunnelManager.isExtensionEmbedded }
 
     var proxyPortValidationMessage: String? {
         guard let port = Int(proxyPortText), !proxyPortText.isEmpty else {
@@ -59,8 +53,7 @@ final class SettingsViewModel: ObservableObject {
         updateOnLaunch = store.loadBool(forKey: Keys.updateOnLaunch, default: true)
 
         allowCellular = store.loadBool(forKey: Keys.allowCellular, default: true)
-        // These two are read by the packet-tunnel extension when it builds its runtime
-        // config, so they must land in the App Group, not in UserDefaults.standard.
+        // These two feed the runtime config the app builds before starting the core.
         allowLANAccess = store.loadBool(forKey: store.lanAccessKey, default: false)
         preferIPv6 = store.loadBool(forKey: store.ipv6Key, default: false)
 
@@ -69,9 +62,6 @@ final class SettingsViewModel: ObservableObject {
         proxyPortText = "\(store.loadInt(forKey: store.proxyPortKey, default: defaultProxyPort))"
         handleProxyPortInputChange(proxyPortText)
 
-        let savedProxyMode = store.loadString(forKey: store.proxyModeKey, default: ProxyMode.loopback.rawValue)
-        proxyMode = ProxyMode(rawValue: savedProxyMode) ?? .loopback
-        if !isTunnelAvailable { proxyMode = .loopback }
     }
 
     func persist() {
@@ -84,7 +74,6 @@ final class SettingsViewModel: ObservableObject {
         store.saveValue(preferIPv6, forKey: store.ipv6Key)
         store.saveValue(routeMode.rawValue, forKey: store.routeModeKey)
         store.saveValue(resolvedProxyPort, forKey: store.proxyPortKey)
-        store.saveValue(proxyMode.rawValue, forKey: store.proxyModeKey)
     }
 
     func handleProxyPortInputChange(_ newValue: String) {
@@ -106,7 +95,6 @@ final class SettingsViewModel: ObservableObject {
         preferIPv6 = false
         routeMode = .configuration
         proxyPortText = "\(defaultProxyPort)"
-        proxyMode = .loopback
         updateMessage = "已恢复默认设置"
         persist()
     }

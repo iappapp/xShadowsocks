@@ -1,14 +1,6 @@
 import Foundation
 
-/// Reads mihomo's cumulative traffic totals over its RESTful API.
-///
-/// The core is started with `external-controller: 127.0.0.1:<port>` and a `secret`,
-/// so the extension can ask it for `/connections`, whose snapshot carries
-/// `uploadTotal`/`downloadTotal` — the byte counts mihomo has forwarded since it
-/// started. That is the authoritative source: with the `system` tun stack the
-/// packets never pass through Swift, so the extension cannot count them itself.
-///
-/// The listener is bound to loopback, so it stays inside the tunnel.
+/// Talks to mihomo's external-controller REST API on loopback.
 struct MihomoAPIClient {
     let port: Int
     let secret: String
@@ -19,9 +11,22 @@ struct MihomoAPIClient {
         let download: Int64
     }
 
+    /// One entry of `GET /proxies`; a `Selector` carries the switchable nodes.
+    struct ProxySnapshot: Decodable {
+        let type: String
+        let now: String?
+        let all: [String]?
+
+        var isSelector: Bool { type == "Selector" }
+    }
+
     private struct ConnectionsResponse: Decodable {
         let uploadTotal: Int64?
         let downloadTotal: Int64?
+    }
+
+    private struct ProxiesResponse: Decodable {
+        let proxies: [String: ProxySnapshot]
     }
 
     func fetchTotals() async throws -> Totals {
@@ -42,6 +47,70 @@ struct MihomoAPIClient {
 
         let decoded = try JSONDecoder().decode(ConnectionsResponse.self, from: data)
         return Totals(upload: decoded.uploadTotal ?? 0, download: decoded.downloadTotal ?? 0)
+    }
+
+    /// Returns every proxy and group the core knows about, keyed by name.
+    func fetchProxies() async throws -> [String: ProxySnapshot] {
+        try JSONDecoder().decode(ProxiesResponse.self, from: await get("/proxies")).proxies
+    }
+
+    /// Selects `nodeName` inside the `Selector` group named `groupName`.
+    /// The core persists the choice itself, so no extra storage is needed here.
+    func selectProxy(_ nodeName: String, inGroup groupName: String) async throws {
+        struct Selection: Encodable { let name: String }
+
+        guard let url = endpoint("/proxies/\(groupName)") else {
+            throw APIError.invalidEndpoint
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        request.httpMethod = "PUT"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        authorize(&request)
+        request.httpBody = try JSONEncoder().encode(Selection(name: nodeName))
+
+        let (_, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw APIError.httpStatus(http.statusCode)
+        }
+    }
+
+    // MARK: - Request plumbing
+
+    private func endpoint(_ path: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "http"
+        components.host = "127.0.0.1"
+        components.port = port
+        let encodedPath = path.split(separator: "/")
+            .map { Self.encodePathComponent(String($0)) }
+            .joined(separator: "/")
+        components.percentEncodedPath = "/" + encodedPath
+        return components.url
+    }
+
+    private func authorize(_ request: inout URLRequest) {
+        if !secret.isEmpty {
+            request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
+        }
+    }
+
+    private func get(_ path: String) async throws -> Data {
+        guard let url = endpoint(path) else { throw APIError.invalidEndpoint }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        authorize(&request)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw APIError.httpStatus(http.statusCode)
+        }
+        return data
+    }
+
+    /// Percent-encodes a path component, including "/" (mihomo's escape form is "%2F").
+    private static func encodePathComponent(_ component: String) -> String {
+        component.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? component
     }
 
     enum APIError: LocalizedError {

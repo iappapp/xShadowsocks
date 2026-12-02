@@ -1,12 +1,9 @@
 import Foundation
 import os
 
-/// Owns the mihomo core within whichever process is hosting it.
-///
-/// Both host modes (the packet-tunnel extension and the app itself in loopback mode)
-/// need the same three steps: build the runtime config, start the core with it, and keep
-/// the traffic counters flowing. This type holds that shared part; the only difference
-/// between the modes is the `HostMode` it is given.
+/// Owns the mihomo core inside the app process: transforms the selected imported
+/// YAML in place, starts the core from that same filename, and keeps the traffic
+/// counters flowing.
 public final class MihomoCoreHost {
     public static let shared = MihomoCoreHost()
 
@@ -17,6 +14,8 @@ public final class MihomoCoreHost {
         case missingUserConfig(String)
         case workingDirectoryUnavailable(String)
         case runtimeConfigEncodingFailed
+        case noSelectorGroup
+        case nodeNotSelectable(String)
 
         public var errorDescription: String? {
             switch self {
@@ -28,11 +27,15 @@ public final class MihomoCoreHost {
                 return "无法创建运行目录: \(path)"
             case .runtimeConfigEncodingFailed:
                 return "运行配置编码失败"
+            case .noSelectorGroup:
+                return "配置中没有可切换的代理分组"
+            case .nodeNotSelectable(let nodeName):
+                return "节点“\(nodeName)”不在任何可切换分组中"
             }
         }
     }
 
-    private let logger = Logger(subsystem: "com.github.iappapp.xShadowsocks", category: "CoreHost")
+    private let logger = Logger(subsystem: "com.aistarfish.xShadowsocks", category: "CoreHost")
     private let store = AppGroupStore.shared
     private let lock = NSLock()
 
@@ -41,7 +44,6 @@ public final class MihomoCoreHost {
     private var lastReportedTotals: MihomoAPIClient.Totals?
     private var pendingUploadBytes: Double = 0
     private var pendingDownloadBytes: Double = 0
-    private var runningMode: MihomoRuntimeConfigBuilder.HostMode?
     private var secret: String = UUID().uuidString
 
     private init() {}
@@ -51,40 +53,44 @@ public final class MihomoCoreHost {
 
     // MARK: - Lifecycle
 
-    /// Writes the runtime config for `mode` and starts the core with it.
-    ///
-    /// - Parameter userYAML: the user's selected subscription file, verbatim.
-    public func start(mode: MihomoRuntimeConfigBuilder.HostMode, userYAML: String) throws {
+    /// Loads the selected subscription, materializes the runtime form in place, and
+    /// starts the core from that same imported filename.
+    public func start(configFileName: String) throws {
         lock.withLock {
-            runningMode = mode
             lastReportedTotals = nil
             pendingUploadBytes = 0
             pendingDownloadBytes = 0
         }
 
         do {
-            try writeRuntimeConfig(mode: mode, userYAML: userYAML)
+            let userYAML = try loadUserYAML(forFileName: configFileName)
+            try writeRuntimeConfig(userYAML: userYAML, toFileName: configFileName)
             try MihomoCoreBridge.shared.start(
-                configPath: configURL(for: mode).lastPathComponent,
+                configPath: configFileName,
                 workingDirectory: MihomoSharedPaths.directoryURL.path
             )
         } catch {
-            lock.withLock { runningMode = nil }
+            lock.withLock {
+                lastReportedTotals = nil
+                pendingUploadBytes = 0
+                pendingDownloadBytes = 0
+            }
             throw error
         }
 
-        logger.info("core started in mode \(String(describing: mode), privacy: .public)")
+        logger.info("core started")
     }
 
     /// Rewrites the runtime config from the current store state and hot-reloads it.
     /// Used after a settings change or a subscription re-import.
     public func reload() throws {
-        guard let mode = lock.withLock({ runningMode }) else {
+        guard isRunning else {
             throw MihomoCoreBridge.BridgeError.notRunning
         }
-        let userYAML = try loadUserYAML()
-        try writeRuntimeConfig(mode: mode, userYAML: userYAML)
-        try MihomoCoreBridge.shared.reload(configPath: configURL(for: mode).path)
+        let configFileName = try activeConfigFileName()
+        let userYAML = try loadUserYAML(forFileName: configFileName)
+        try writeRuntimeConfig(userYAML: userYAML, toFileName: configFileName)
+        try MihomoCoreBridge.shared.reload(configPath: configFileName)
         logger.info("core reloaded")
     }
 
@@ -92,12 +98,33 @@ public final class MihomoCoreHost {
         flushTraffic()
         try MihomoCoreBridge.shared.stop()
         lock.withLock {
-            runningMode = nil
             lastReportedTotals = nil
             pendingUploadBytes = 0
             pendingDownloadBytes = 0
         }
         logger.info("core stopped")
+    }
+
+    // MARK: - Node switching
+
+    /// Switches the core's Selector group to `nodeName` through the external
+    /// controller, so the change is instant — no config rewrite, no restart.
+    ///
+    /// The core persists the choice in its own cache, which is why nothing is stored
+    /// on the app side.
+    public func selectProxy(named nodeName: String) async throws {
+        let client = MihomoAPIClient(port: Self.externalControllerPort, secret: apiSecret)
+        let proxies = try await client.fetchProxies()
+
+        let selectors = proxies.filter { $0.value.isSelector }
+        guard let groupName = selectors
+            .first(where: { $0.value.all?.contains(nodeName) == true })?
+            .key else {
+            throw selectors.isEmpty ? HostError.noSelectorGroup : HostError.nodeNotSelectable(nodeName)
+        }
+
+        try await client.selectProxy(nodeName, inGroup: groupName)
+        logger.info("selector \(groupName, privacy: .public) switched to \(nodeName, privacy: .public)")
     }
 
     // MARK: - Traffic
@@ -153,21 +180,13 @@ public final class MihomoCoreHost {
 
     // MARK: - Config
 
-    private func configURL(for mode: MihomoRuntimeConfigBuilder.HostMode) -> URL {
-        switch mode {
-        case .tunnel: return MihomoSharedPaths.runtimeConfigURL
-        case .loopback: return MihomoSharedPaths.localRuntimeConfigURL
-        }
-    }
-
-    private func writeRuntimeConfig(mode: MihomoRuntimeConfigBuilder.HostMode, userYAML: String) throws {
+    private func writeRuntimeConfig(userYAML: String, toFileName fileName: String) throws {
         guard MihomoSharedPaths.ensureDirectory() else {
             throw HostError.workingDirectoryUnavailable(MihomoSharedPaths.directoryURL.path)
         }
 
         // `Country.mmdb` must sit in the core's home directory or mihomo will try to
-        // download it — which, in tunnel mode, would loop back through the tunnel it is
-        // still starting.
+        // download it.
         let missingGeoFiles = GeoDataStore().ensureAvailable()
         if !missingGeoFiles.isEmpty {
             logger.error("missing geo data: \(missingGeoFiles.joined(separator: ", "), privacy: .public)")
@@ -175,7 +194,6 @@ public final class MihomoCoreHost {
 
         let yaml = MihomoRuntimeConfigBuilder.runtimeConfig(
             userYAML: userYAML,
-            mode: mode,
             mixedPort: currentMixedPort(),
             allowLan: store.loadBool(forKey: store.lanAccessKey, default: false),
             ipv6Enabled: store.loadBool(forKey: store.ipv6Key, default: false),
@@ -187,14 +205,17 @@ public final class MihomoCoreHost {
         guard let data = yaml.data(using: .utf8) else {
             throw HostError.runtimeConfigEncodingFailed
         }
-        try data.write(to: configURL(for: mode), options: .atomic)
-        logger.info("runtime config written (\(data.count) bytes)")
+        try data.write(to: MihomoSharedPaths.configFileURL(forFileName: fileName), options: .atomic)
+        logger.info("config \(fileName, privacy: .public) written (\(data.count) bytes)")
     }
 
-    private func loadUserYAML() throws -> String {
+    private func activeConfigFileName() throws -> String {
         let fileName = store.loadString(forKey: store.activeConfigFileNameKey)
         guard !fileName.isEmpty else { throw HostError.noActiveConfig }
+        return fileName
+    }
 
+    private func loadUserYAML(forFileName fileName: String) throws -> String {
         let url = MihomoSharedPaths.configFileURL(forFileName: fileName)
         guard let yaml = try? String(contentsOf: url, encoding: .utf8), !yaml.isEmpty else {
             throw HostError.missingUserConfig(url.path)

@@ -2,27 +2,21 @@ import Foundation
 import UIKit
 import os
 
-/// Runs mihomo inside the app itself, listening on loopback for clients that are told
-/// to use it.
+/// Runs mihomo inside the app process, listening on a local mixed port.
 ///
-/// This is the mode that works on a **free Apple Developer account**: it needs no
-/// entitlement at all, because nothing privileged happens — the core only opens TCP/UDP
-/// listeners on `127.0.0.1`, exactly like any other local socket. The trade-off is that
-/// it does not carry other apps' traffic; the user has to point a client at the port
-/// (the built-in browser does this for you, and `allow-lan` can expose it to the LAN).
-///
-/// For system-wide proxying the packet-tunnel extension is required, which needs a paid
-/// account. `LocalProxyHost` exists so the app is fully usable without one.
+/// The core only opens ordinary TCP/UDP listeners, so this needs no entitlement.
+/// Apps that are told to use the endpoint (including the built-in browser) are
+/// proxied; the app does not carry other apps' traffic.
 @MainActor
 public final class LocalProxyHost {
     public static let shared = LocalProxyHost()
 
-    private let logger = Logger(subsystem: "com.github.iappapp.xShadowsocks", category: "LocalProxyHost")
+    private let logger = Logger(subsystem: "com.aistarfish.xShadowsocks", category: "LocalProxyHost")
     private let store = AppGroupStore.shared
 
     private var trafficTimer: Timer?
-    /// iOS suspends apps in the background; the assertion is what keeps the core's
-    /// sockets alive for a while after the user leaves the app.
+    /// iOS suspends apps in the background; the assertion keeps the core's sockets
+    /// alive for a while after the user leaves the app.
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     private init() {}
@@ -36,23 +30,16 @@ public final class LocalProxyHost {
 
     // MARK: - Lifecycle
 
-    public func start(userYAML: String) throws {
-        try MihomoCoreHost.shared.start(mode: .loopback, userYAML: userYAML)
+    public func start(configFileName: String) throws {
+        try MihomoCoreHost.shared.start(configFileName: configFileName)
         startTrafficMonitor()
         beginBackgroundAssertion()
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(applicationDidEnterBackground),
-            name: UIApplication.didEnterBackgroundNotification,
-            object: nil
-        )
-        logger.info("loopback core started on port \(self.proxyPort)")
+        logger.info("local core started from \(configFileName, privacy: .public) on port \(self.proxyPort)")
     }
 
     public func stop() {
         stopTrafficMonitor()
         endBackgroundAssertion()
-        NotificationCenter.default.removeObserver(self)
         do {
             try MihomoCoreHost.shared.stop()
         } catch {
@@ -68,10 +55,9 @@ public final class LocalProxyHost {
 
     private func startTrafficMonitor() {
         stopTrafficMonitor()
-        let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+        trafficTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
             Task { await MihomoCoreHost.shared.pollTraffic() }
         }
-        trafficTimer = timer
     }
 
     private func stopTrafficMonitor() {
@@ -81,17 +67,9 @@ public final class LocalProxyHost {
 
     // MARK: - Background execution
 
-    /// Renews the background assertion so the core survives a reasonable amount of time
-    /// after the app is backgrounded. iOS still has the final say; the assertion is
-    /// re-acquired on the next foreground because the tunnel is not re-created.
-    @objc private func applicationDidEnterBackground() {
-        endBackgroundAssertion()
-        beginBackgroundAssertion()
-    }
-
     private func beginBackgroundAssertion() {
         guard backgroundTask == .invalid else { return }
-        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "mihomo-loopback") { [weak self] in
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "mihomo-local") { [weak self] in
             Task { @MainActor in
                 self?.endBackgroundAssertion()
             }

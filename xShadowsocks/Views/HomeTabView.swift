@@ -270,7 +270,7 @@ struct HomeTabView: View {
     }
 
     private var connectionText: String {
-        switch viewModel.tunnelState {
+        switch viewModel.proxyState {
         case .connected: return "已连接"
         case .connecting: return "连接中"
         case .disconnecting: return "断开中"
@@ -280,7 +280,7 @@ struct HomeTabView: View {
     }
 
     private var connectionDotColor: Color {
-        switch viewModel.tunnelState {
+        switch viewModel.proxyState {
         case .connected: return .green
         case .connecting, .disconnecting: return .orange
         case .disconnected: return .gray
