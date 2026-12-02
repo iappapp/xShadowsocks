@@ -33,8 +33,7 @@ struct HomeTabView: View {
                     .presentationDetents([.medium, .large])
             }
             .navigationDestination(isPresented: $isPresentingBrowser) {
-                ProxyBrowserView()
-                    .navigationBarTitleDisplayMode(.inline)
+                BrowserView()
             }
             .onChange(of: viewModel.wantsProxy) { _, newValue in
                 viewModel.setProxyEnabled(newValue)

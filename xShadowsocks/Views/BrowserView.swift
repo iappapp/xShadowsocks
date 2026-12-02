@@ -5,13 +5,13 @@ import WebKit
 import Network
 #endif
 
-// MARK: - Proxy browser
+// MARK: - Browser
 
 /// A web view used to sanity-check the local proxy.
 ///
 /// The core listens on loopback, so the web view is pointed at that port through
 /// `WKWebsiteDataStore.proxyConfigurations` — no URL rewriting or JS patching.
-struct ProxyBrowserView: View {
+struct BrowserView: View {
     #if targetEnvironment(simulator)
     var body: some View {
         ContentUnavailableView(
@@ -28,63 +28,93 @@ struct ProxyBrowserView: View {
     @State private var errorMessage: String?
     @State private var loadToken = UUID()
     @State private var proxyEndpoint: LocalProxyEndpoint = .direct
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                TextField("URL", text: $urlString)
-                    .textFieldStyle(.roundedBorder)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onSubmit { go() }
+        ZStack {
+            ProxyWebView(
+                urlString: $urlString,
+                isLoading: $isLoading,
+                errorMessage: $errorMessage,
+                loadToken: loadToken,
+                proxyEndpoint: proxyEndpoint,
+            )
+            .id(proxyEndpoint)
+            .ignoresSafeArea()
 
-                Button("Go") { go() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isLoading)
-            }
-            .padding()
-
-            ZStack {
-                ProxyWebView(
-                    urlString: $urlString,
-                    isLoading: $isLoading,
-                    errorMessage: $errorMessage,
-                    loadToken: loadToken,
-                    proxyEndpoint: proxyEndpoint,
+            if let error = errorMessage, !isLoading {
+                ContentUnavailableView(
+                    "加载失败",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(error)
                 )
-                .id(proxyEndpoint)
-                .edgesIgnoringSafeArea(.bottom)
+            }
 
-                if let error = errorMessage, !isLoading {
-                    Color(.systemBackground)
-                    ContentUnavailableView(
-                        "加载失败",
-                        systemImage: "exclamationmark.triangle",
-                        description: Text(error)
-                    )
+            floatingControls
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            proxyEndpoint = LocalProxyEndpoint.current()
+        }
+    }
+
+    /// Back button, address field and status float above the page so the web
+    /// content keeps the whole screen.
+    private var floatingControls: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 36, height: 36)
+                        .background(.ultraThinMaterial, in: Circle())
                 }
+                .accessibilityLabel("返回")
 
-                if isLoading {
-                    VStack {
-                        Spacer()
+                HStack(spacing: 6) {
+                    TextField("输入网址", text: $urlString)
+                        .textFieldStyle(.plain)
+                        .font(.subheadline)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit { go() }
+
+                    if isLoading {
                         ProgressView()
-                            .tint(.blue)
-                            .padding(8)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
-                        Spacer().frame(height: 20)
+                            .controlSize(.small)
+                    } else {
+                        Button {
+                            go()
+                        } label: {
+                            Image(systemName: "arrow.right.circle.fill")
+                                .font(.system(size: 20))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.tint)
+                        .disabled(urlString.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityLabel("前往")
                     }
                 }
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(.ultraThinMaterial, in: Capsule())
             }
+            .padding(.horizontal, 12)
+
+            Spacer()
 
             Text(proxyEndpoint.description)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                .padding(.bottom, 6)
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            proxyEndpoint = LocalProxyEndpoint.current()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.bottom, 8)
         }
     }
 
