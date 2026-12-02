@@ -7,7 +7,7 @@ import Foundation
 /// catalogue, so the template alone is often unparseable. This appends missing
 /// proxies and makes the main `select` groups carry the node names as well as any
 /// group references they already had.
-enum MihomoYAMLProxyInjector {
+enum MihomoProxyListInjector {
     static func injecting(_ nodes: [ServerNode], into yaml: String) -> String {
         guard !nodes.isEmpty else { return yaml }
 
@@ -16,7 +16,7 @@ enum MihomoYAMLProxyInjector {
 
         // Preserve the user's proxy definitions, including their original order.
         let existingProxyNames = Set(
-            MihomoYAMLConfigParser.parseProxies(from: normalized).map { $0.name }
+            MihomoProxyListParser.parseProxies(from: normalized).map { $0.name }
         )
         guard let proxyRange = sectionRange(named: "proxies", in: lines) else {
             return yaml
@@ -90,7 +90,7 @@ enum MihomoYAMLProxyInjector {
                 .compactMap(groupName(in:))
         )
         let proxyNames = Set(
-            MihomoYAMLConfigParser.parseProxies(from: lines.joined(separator: "\n"))
+            MihomoProxyListParser.parseProxies(from: lines.joined(separator: "\n"))
                 .map(\.name)
         )
         let missingConventionalGroups = Set(
@@ -98,7 +98,7 @@ enum MihomoYAMLProxyInjector {
                 .map { updated[$0] }
                 .compactMap(groupProxies(in:))
                 .flatMap(flowListItems)
-                .map(MihomoYAMLConfigParser.unquote)
+                .map(MihomoProxyListParser.unquote)
                 .filter { Self.conventionalSubgroups[$0] != nil && !groupNames.contains($0) }
         )
         let validReferences = groupNames
@@ -153,21 +153,21 @@ enum MihomoYAMLProxyInjector {
         guard trimmed.hasPrefix("- {"), trimmed.hasSuffix("}") else { return nil }
 
         let body = String(trimmed.dropFirst(3).dropLast())
-        var fields = MihomoYAMLConfigParser.splitOnCommas(body)
+        var fields = MihomoProxyListParser.splitOnCommas(body)
         var isSelector = false
         var proxiesIndex: Int?
         var existingNames = Set<String>()
         var existingItems: [String] = []
 
         for (index, field) in fields.enumerated() {
-            guard let pair = MihomoYAMLConfigParser.keyValuePair(in: field) else { continue }
+            guard let pair = MihomoProxyListParser.keyValuePair(in: field) else { continue }
             switch pair.key {
             case "type":
                 isSelector = pair.value == "select"
             case "proxies":
                 proxiesIndex = index
                 existingItems = flowListItems(in: pair.value)
-                existingNames = Set(flowListItems(in: pair.value).map(MihomoYAMLConfigParser.unquote))
+                existingNames = Set(flowListItems(in: pair.value).map(MihomoProxyListParser.unquote))
             default:
                 break
             }
@@ -175,7 +175,7 @@ enum MihomoYAMLProxyInjector {
 
         guard isSelector, let proxiesIndex else { return nil }
         let validItems = existingItems.filter {
-            validReferences.contains(MihomoYAMLConfigParser.unquote($0))
+            validReferences.contains(MihomoProxyListParser.unquote($0))
         }
         let additions = nodes
             .filter { !existingNames.contains($0.name) }
@@ -193,8 +193,8 @@ enum MihomoYAMLProxyInjector {
         guard trimmed.hasPrefix("- {"), trimmed.hasSuffix("}") else { return nil }
 
         let body = String(trimmed.dropFirst(3).dropLast())
-        return MihomoYAMLConfigParser.splitOnCommas(body)
-            .compactMap { MihomoYAMLConfigParser.keyValuePair(in: $0) }
+        return MihomoProxyListParser.splitOnCommas(body)
+            .compactMap { MihomoProxyListParser.keyValuePair(in: $0) }
             .first { $0.key == "name" }?
             .value
     }
@@ -204,8 +204,8 @@ enum MihomoYAMLProxyInjector {
         guard trimmed.hasPrefix("- {"), trimmed.hasSuffix("}") else { return nil }
 
         let body = String(trimmed.dropFirst(3).dropLast())
-        return MihomoYAMLConfigParser.splitOnCommas(body)
-            .compactMap { MihomoYAMLConfigParser.keyValuePair(in: $0) }
+        return MihomoProxyListParser.splitOnCommas(body)
+            .compactMap { MihomoProxyListParser.keyValuePair(in: $0) }
             .first { $0.key == "proxies" }?
             .value
     }
@@ -214,7 +214,7 @@ enum MihomoYAMLProxyInjector {
         let trimmed = value.trimmingCharacters(in: .whitespaces)
         guard trimmed.hasPrefix("["), trimmed.hasSuffix("]") else { return [] }
         let body = String(trimmed.dropFirst().dropLast())
-        return MihomoYAMLConfigParser.splitOnCommas(body).filter { !$0.isEmpty }
+        return MihomoProxyListParser.splitOnCommas(body).filter { !$0.isEmpty }
     }
 
     private static func sectionRange(named name: String, in lines: [String]) -> Range<Int>? {

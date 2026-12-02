@@ -19,7 +19,7 @@ import Foundation
 //
 //     - {name: 节点名, type: trojan, server: example.com, port: 443, password: secret}
 
-enum MihomoYAMLConfigParser {
+enum MihomoProxyListParser {
     static func parseProxies(from yamlText: String) -> [ServerNode] {
         let nodes = proxyEntries(in: yamlText).compactMap { ProxyFields($0).node }
         return deduplicate(nodes)
@@ -159,7 +159,7 @@ enum MihomoYAMLConfigParser {
                 shortId: string("reality-opts.short-id", "reality-opts.shortid", "sid"),
                 serviceName: string("grpc-opts.grpc-service-name", "ws-opts.path", "path", "servicename"),
                 clientFingerprint: string("client-fingerprint", "fingerprint", "fp"),
-                alpn: MihomoYAMLConfigParser.parseALPN(string("alpn"))
+                alpn: MihomoProxyListParser.parseALPN(string("alpn"))
             )
         }
     }

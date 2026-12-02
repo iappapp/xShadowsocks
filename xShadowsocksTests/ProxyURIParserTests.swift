@@ -1,7 +1,7 @@
 import Testing
 @testable import xShadowsocks
 
-struct URIParserTests {
+struct ProxyProxyURIParserTests {
 
     @Test func parseVLESSURI() {
         let input = """
@@ -10,7 +10,7 @@ struct URIParserTests {
         invalid://skip-me
         """
 
-        let nodes = URIParser.parse(input)
+        let nodes = ProxyURIParser.parse(input)
 
         #expect(nodes.count == 2)
 
@@ -42,7 +42,7 @@ struct URIParserTests {
         anytls://secret2@us.example.com:8443?allowInsecure=1&peer=us.cdn.com
         """
 
-        let nodes = URIParser.parse(input)
+        let nodes = ProxyURIParser.parse(input)
 
         #expect(nodes.count == 2)
         #expect(nodes[0].name == "新加坡")
@@ -66,7 +66,7 @@ struct URIParserTests {
         vless://ccc@host.com:8443?encryption=none#节点一
         """
 
-        let nodes = URIParser.parse(input)
+        let nodes = ProxyURIParser.parse(input)
         #expect(nodes.count == 2)
         #expect(nodes[0].password == "aaa")
         #expect(nodes[1].port == 8443)

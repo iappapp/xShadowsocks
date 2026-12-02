@@ -1,7 +1,7 @@
 import Testing
 @testable import xShadowsocks
 
-struct MihomoYAMLProxyInjectorTests {
+struct MihomoProxyListInjectorTests {
 
     @Test func appendsMissingNodesToProxySection() {
         let yaml = """
@@ -31,8 +31,8 @@ struct MihomoYAMLProxyInjectorTests {
             )
         ]
 
-        let merged = MihomoYAMLProxyInjector.injecting(nodes, into: yaml)
-        let parsed = MihomoYAMLConfigParser.parseProxies(from: merged)
+        let merged = MihomoProxyListInjector.injecting(nodes, into: yaml)
+        let parsed = MihomoProxyListParser.parseProxies(from: merged)
 
         #expect(parsed.count == 2)
         #expect(parsed.map { $0.name }.contains("🇸🇬 狮城 01 [D]"))
@@ -51,7 +51,7 @@ struct MihomoYAMLProxyInjectorTests {
             ServerNode(name: "HK", host: "hk.example.com", port: 443, password: "abc", nodeType: "anytls", latency: nil)
         ]
 
-        let merged = MihomoYAMLProxyInjector.injecting(nodes, into: yaml)
+        let merged = MihomoProxyListInjector.injecting(nodes, into: yaml)
 
         #expect(merged == yaml)
     }
@@ -75,8 +75,8 @@ struct MihomoYAMLProxyInjectorTests {
             )
         ]
 
-        let merged = MihomoYAMLProxyInjector.injecting(nodes, into: yaml)
-        let parsed = MihomoYAMLConfigParser.parseProxies(from: merged)
+        let merged = MihomoProxyListInjector.injecting(nodes, into: yaml)
+        let parsed = MihomoProxyListParser.parseProxies(from: merged)
 
         #expect(!merged.contains("proxies: []"))
         #expect(merged.contains("proxies:\n    - {name: \"🇭🇰 香港 01 [D]\""))
@@ -111,7 +111,7 @@ struct MihomoYAMLProxyInjectorTests {
         ]
 
         let changed = sources.repairLegacyYAMLConfigIfNeeded()
-        let parsed = MihomoYAMLConfigParser.parseProxies(from: sources[0].yamlConfig ?? "")
+        let parsed = MihomoProxyListParser.parseProxies(from: sources[0].yamlConfig ?? "")
 
         #expect(changed)
         #expect(parsed.count == 1)
@@ -148,7 +148,7 @@ struct MihomoYAMLProxyInjectorTests {
             )
         ]
 
-        let merged = MihomoYAMLProxyInjector.injecting(nodes, into: yaml)
+        let merged = MihomoProxyListInjector.injecting(nodes, into: yaml)
         let selector = merged.components(separatedBy: "\n")
             .first { $0.contains("name: XFLTD, type: select") }
 
@@ -178,7 +178,7 @@ struct MihomoYAMLProxyInjectorTests {
             )
         ]
 
-        let merged = MihomoYAMLProxyInjector.injecting(nodes, into: yaml)
+        let merged = MihomoProxyListInjector.injecting(nodes, into: yaml)
         let selector = merged.components(separatedBy: "\n")
             .first { $0.contains("name: XFLTD, type: select") }
 
@@ -206,7 +206,7 @@ struct MihomoYAMLProxyInjectorTests {
             )
         ]
 
-        let merged = MihomoYAMLProxyInjector.injecting(nodes, into: yaml)
+        let merged = MihomoProxyListInjector.injecting(nodes, into: yaml)
 
         #expect(merged.contains("name: XFLTD, type: select"))
         #expect(merged.contains("name: 自动选择, type: url-test"))
@@ -253,12 +253,12 @@ struct MihomoYAMLProxyInjectorTests {
             )
         ]
 
-        #expect(MihomoYAMLProxyInjector.hasLegacyRenderedProxies(in: legacyYAML))
+        #expect(MihomoProxyListInjector.hasLegacyRenderedProxies(in: legacyYAML))
 
-        var refreshed = MihomoYAMLProxyInjector.replacingProxiesSection(with: nodes, in: legacyYAML)
-        refreshed = MihomoYAMLProxyInjector.injecting(nodes, into: refreshed)
+        var refreshed = MihomoProxyListInjector.replacingProxiesSection(with: nodes, in: legacyYAML)
+        refreshed = MihomoProxyListInjector.injecting(nodes, into: refreshed)
 
-        #expect(!MihomoYAMLProxyInjector.hasLegacyRenderedProxies(in: refreshed))
+        #expect(!MihomoProxyListInjector.hasLegacyRenderedProxies(in: refreshed))
         #expect(refreshed.contains("uuid: \"uuid-1\""))
         #expect(refreshed.contains("encryption: \"none\""))
         #expect(refreshed.contains("alpn: [\"h2\"]"))

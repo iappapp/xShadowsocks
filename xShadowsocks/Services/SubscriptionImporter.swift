@@ -2,16 +2,16 @@ import Foundation
 
 // MARK: - Models
 
-struct SubscriptionImportResult {
+struct ImportedSubscription {
     let sourceName: String
     let sourceURL: String
     let nodes: [ServerNode]
-    /// Non-nil when the subscription payload was a full mihomo YAML config file.
-    /// The caller should persist this to the local config file path.
-    let rawYAMLConfig: String?
+    /// The full mihomo YAML config the subscription delivered; the caller persists
+    /// it as the active config file.
+    let configYAML: String
 }
 
-enum SubscriptionNodeImportError: LocalizedError {
+enum SubscriptionImportError: LocalizedError {
     case invalidURL
     case invalidText
     case requiresYAMLConfig
@@ -33,7 +33,7 @@ enum SubscriptionNodeImportError: LocalizedError {
 
 // MARK: - Service (HTTP + orchestration only)
 
-struct SubscriptionNodeImportService {
+struct SubscriptionImporter {
 
     /// Requests with ClashX UA usually return full Clash/Mihomo YAML.
     private static let clashSession: URLSession = {
@@ -57,27 +57,27 @@ struct SubscriptionNodeImportService {
         return URLSession(configuration: config)
     }()
 
-    func importNodes(from urlString: String, configName: String?) async throws -> SubscriptionImportResult {
+    func importSubscription(from urlString: String, configName: String?) async throws -> ImportedSubscription {
         let trimmedURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedURL.isEmpty, let url = URL(string: trimmedURL) else {
-            throw SubscriptionNodeImportError.invalidURL
+            throw SubscriptionImportError.invalidURL
         }
 
-        let yamlResult = SubscriptionContentParser.parse(
+        let clashPayload = SubscriptionPayloadDecoder.decode(
             try await fetchPayload(from: url, session: Self.clashSession)
         )
-        guard let rawYAML = yamlResult.rawYAML else {
-            throw SubscriptionNodeImportError.requiresYAMLConfig
+        guard case .config(let rawYAML, let configNodes) = clashPayload else {
+            throw SubscriptionImportError.requiresYAMLConfig
         }
 
         // The downloaded YAML is stored as-is; the node list is only what the UI shows.
-        let displayNodes = await nodeListNodes(from: url) ?? yamlResult.nodes
+        let displayNodes = await nodeListNodes(from: url) ?? configNodes
 
-        return SubscriptionImportResult(
+        return ImportedSubscription(
             sourceName: resolvedSourceName(url: url, configName: configName),
             sourceURL: trimmedURL,
             nodes: displayNodes,
-            rawYAMLConfig: rawYAML
+            configYAML: rawYAML
         )
     }
 
@@ -86,7 +86,7 @@ struct SubscriptionNodeImportService {
     /// node list, which labels the Home tab better than the config's own entries.
     private func nodeListNodes(from url: URL) async -> [ServerNode]? {
         guard let payload = try? await fetchPayload(from: url, session: Self.nodeSession) else { return nil }
-        let nodes = SubscriptionContentParser.parse(payload).nodes
+        let nodes = SubscriptionPayloadDecoder.decode(payload).nodes
         return nodes.isEmpty ? nil : nodes
     }
 
@@ -95,13 +95,13 @@ struct SubscriptionNodeImportService {
 
         if let http = response as? HTTPURLResponse,
            !(200...299).contains(http.statusCode) {
-            throw SubscriptionNodeImportError.httpStatus(http.statusCode)
+            throw SubscriptionImportError.httpStatus(http.statusCode)
         }
 
         // Try UTF-8 first; fall back to ISO-8859-1 for some legacy servers.
         guard let payload = String(data: data, encoding: .utf8)
                          ?? String(data: data, encoding: .isoLatin1) else {
-            throw SubscriptionNodeImportError.invalidText
+            throw SubscriptionImportError.invalidText
         }
         return payload
     }

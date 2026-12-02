@@ -1,7 +1,7 @@
 import Testing
 @testable import xShadowsocks
 
-struct MihomoYAMLConfigParserTests {
+struct MihomoProxyListParserTests {
 
     @Test func parseBlockAndInlineProxies() {
         let yaml = """
@@ -28,7 +28,7 @@ struct MihomoYAMLConfigParserTests {
             proxies: ["香港 01", "日本 01"]
         """
 
-        let nodes = MihomoYAMLConfigParser.parseProxies(from: yaml)
+        let nodes = MihomoProxyListParser.parseProxies(from: yaml)
 
         #expect(nodes.count == 2)
 
@@ -55,7 +55,7 @@ struct MihomoYAMLConfigParserTests {
 
     @Test func parseInlineObjectOnly() {
         let yaml = "{name: Solo, type: vless, server: solo.example.com, port: 443, uuid: abc-def}"
-        let nodes = MihomoYAMLConfigParser.parseProxies(from: yaml)
+        let nodes = MihomoProxyListParser.parseProxies(from: yaml)
 
         #expect(nodes.count == 1)
         #expect(nodes[0].name == "Solo")
@@ -79,7 +79,7 @@ struct MihomoYAMLConfigParserTests {
             uuid: two
         """
 
-        let nodes = MihomoYAMLConfigParser.parseProxies(from: yaml)
+        let nodes = MihomoProxyListParser.parseProxies(from: yaml)
         #expect(nodes.count == 1)
         #expect(nodes[0].name == "节点#保留")
         #expect(nodes[0].password == "one")
@@ -93,7 +93,7 @@ struct MihomoYAMLConfigParserTests {
           - MATCH,DIRECT
         """
 
-        let nodes = MihomoYAMLConfigParser.parseProxies(from: yaml)
+        let nodes = MihomoProxyListParser.parseProxies(from: yaml)
         #expect(nodes.isEmpty)
     }
 
@@ -132,7 +132,7 @@ struct MihomoYAMLConfigParserTests {
             - 'MATCH,XFLTD'
         """
 
-        let nodes = MihomoYAMLConfigParser.parseProxies(from: yaml)
+        let nodes = MihomoProxyListParser.parseProxies(from: yaml)
 
         #expect(nodes.count == 1)
         #expect(nodes[0].name == "🇭🇰 香港 01 [D]")

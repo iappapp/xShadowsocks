@@ -38,7 +38,7 @@
 
 ```
 输入链接 + 配置名
-  └─ SubscriptionNodeImportService.importNodes
+  └─ SubscriptionImporter.importSubscription
        ├─ 请求 1：ClashX User-Agent → 完整 mihomo/Clash YAML
        ├─ 请求 2：通用 User-Agent → 节点列表（明文或 Base64 URI）
        │    └─ 失败时回退用请求 1 的 YAML 节点
@@ -47,10 +47,10 @@
 
 | 类型 | 职责 |
 |---|---|
-| `SubscriptionContentParser` | 判别载荷是明文 YAML 还是 Base64 编码 YAML |
-| `URIParser` | 解析 `vless://` 与 `anytls://` 节点 URI |
-| `MihomoYAMLConfigParser` | 扫描 YAML `proxies:`，为首页提供节点元数据 |
-| `MihomoYAMLProxyInjector` | 将节点列表请求中缺失的节点合并进 YAML `proxies:`，保证分组引用可解析 |
+| `SubscriptionPayloadDecoder` | 判别载荷是明文 YAML 还是 Base64 编码 YAML |
+| `ProxyURIParser` | 解析 `vless://` 与 `anytls://` 节点 URI |
+| `MihomoProxyListParser` | 扫描 YAML `proxies:`，为首页提供节点元数据 |
+| `MihomoProxyListInjector` | 将节点列表请求中缺失的节点合并进 YAML `proxies:`，保证分组引用可解析 |
 
 ## 代码地图
 

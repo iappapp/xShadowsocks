@@ -13,7 +13,7 @@ final class ConfigViewModel: ObservableObject {
     private let fileManager = FileManager.default
     private let store = AppGroupStore.shared
     private let configSourcesKey = "config_sources"
-    private let subscriptionImportService = SubscriptionNodeImportService()
+    private let subscriptionImporter = SubscriptionImporter()
 
     init(isPreviewMode: Bool = false) {
         self.isPreviewMode = isPreviewMode
@@ -49,23 +49,19 @@ final class ConfigViewModel: ObservableObject {
         }
 
         do {
-            let result = try await subscriptionImportService.importNodes(from: urlString, configName: trimmedName)
-
-            guard let yaml = result.rawYAMLConfig else {
-                throw SubscriptionNodeImportError.requiresYAMLConfig
-            }
+            let imported = try await subscriptionImporter.importSubscription(from: urlString, configName: trimmedName)
 
             // The ClashX payload is frequently a template whose groups list the full
             // catalogue while `proxies:` carries no (or few) nodes. Merge the node-list
             // pass in so every group reference resolves before mihomo parses it.
-            let mergedYAML = MihomoYAMLProxyInjector.injecting(result.nodes, into: yaml)
+            let mergedYAML = MihomoProxyListInjector.injecting(imported.nodes, into: imported.configYAML)
             let fileName = MihomoConfigFileStore.fileName(forConfigName: trimmedName)
             try MihomoConfigFileStore.save(mergedYAML, as: fileName)
 
             let source = ConfigSourceModel(
-                name: result.sourceName,
-                url: result.sourceURL,
-                nodes: result.nodes,
+                name: imported.sourceName,
+                url: imported.sourceURL,
+                nodes: imported.nodes,
                 updatedAt: Date(),
                 yamlConfig: mergedYAML,
                 fileName: fileName
@@ -94,7 +90,7 @@ final class ConfigViewModel: ObservableObject {
 
             return true
         } catch {
-            importErrorMessage = (error as? SubscriptionNodeImportError)?.localizedDescription ?? error.localizedDescription
+            importErrorMessage = (error as? SubscriptionImportError)?.localizedDescription ?? error.localizedDescription
             return false
         }
     }
