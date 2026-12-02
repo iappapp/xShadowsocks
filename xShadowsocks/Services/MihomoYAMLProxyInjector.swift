@@ -47,6 +47,31 @@ enum MihomoYAMLProxyInjector {
             .hasPrefix("proxies: []")
     }
 
+    /// True when the `proxies:` section still carries entries rendered by builds
+    /// before the protocol-field fix: anytls without `alpn`, or vless whose secret
+    /// was written as `password` instead of `uuid`.
+    static func hasLegacyRenderedProxies(in yaml: String) -> Bool {
+        let lines = yaml.components(separatedBy: "\n")
+        guard let range = sectionRange(named: "proxies", in: lines) else { return false }
+
+        return lines[range].contains { line in
+            if line.contains("type: anytls") { return !line.contains("alpn:") }
+            if line.contains("type: vless") { return line.contains("password:") }
+            return false
+        }
+    }
+
+    /// Rebuilds the whole `proxies:` section from `nodes`, dropping entries rendered
+    /// by older builds so their corrected fields reach the core.
+    static func replacingProxiesSection(with nodes: [ServerNode], in yaml: String) -> String {
+        let lines = yaml.components(separatedBy: "\n")
+        guard let range = sectionRange(named: "proxies", in: lines) else { return yaml }
+
+        var updated = lines
+        updated.replaceSubrange(range, with: ["proxies:"] + nodes.map(renderProxy))
+        return updated.joined(separator: "\n")
+    }
+
     /// Appends every node not already present to each inline `select` group.
     ///
     /// Providers commonly deliver a template whose main group only references
@@ -217,10 +242,22 @@ enum MihomoYAMLProxyInjector {
             "port: \(node.port)"
         ]
 
-        if !node.password.isEmpty { fields.append("password: \(quoted(node.password))") }
+        switch node.nodeType.lowercased() {
+        case "vless":
+            if !node.password.isEmpty { fields.append("uuid: \(quoted(node.password))") }
+            fields.append("encryption: \(quoted(node.encryption ?? "none"))")
+        default:
+            if !node.password.isEmpty { fields.append("password: \(quoted(node.password))") }
+        }
         if let method = node.method, !method.isEmpty { fields.append("cipher: \(quoted(method))") }
-        if let sni = node.sni, !sni.isEmpty { fields.append("sni: \(quoted(sni))") }
-        if let network = node.network, !network.isEmpty { fields.append("network: \(quoted(network))") }
+        if let sni = node.sni, !sni.isEmpty {
+            // mihomo's vless outbound reads the SNI from `servername`.
+            let key = node.nodeType.lowercased() == "vless" ? "servername" : "sni"
+            fields.append("\(key): \(quoted(sni))")
+        }
+        if let network = node.network, !network.isEmpty, node.nodeType.lowercased() == "vless" {
+            fields.append("network: \(quoted(network))")
+        }
         if let flow = node.flow, !flow.isEmpty { fields.append("flow: \(quoted(flow))") }
         var realityOpts: [String] = []
         if let publicKey = node.publicKey, !publicKey.isEmpty {
@@ -235,10 +272,26 @@ enum MihomoYAMLProxyInjector {
         if let fingerprint = node.clientFingerprint, !fingerprint.isEmpty {
             fields.append("client-fingerprint: \(quoted(fingerprint))")
         }
-        if let serviceName = node.serviceName, !serviceName.isEmpty {
+        if node.nodeType.lowercased() != "vless",
+           let serviceName = node.serviceName, !serviceName.isEmpty {
             fields.append("servername: \(quoted(serviceName))")
         }
-        if node.tls == true { fields.append("tls: true") }
+        if let alpn = node.alpn, !alpn.isEmpty {
+            fields.append("alpn: [\(alpn.map(quoted).joined(separator: ", "))]")
+        }
+        if node.nodeType.lowercased() == "anytls", node.alpn == nil || node.alpn?.isEmpty == true {
+            fields.append("alpn: [\"h2\"]")
+        }
+        if node.nodeType.lowercased() == "vless", node.tls == true {
+            fields.append("tls: true")
+        }
+        if node.nodeType.lowercased() == "anytls" {
+            fields.append("udp: true")
+            fields.append("idle-session-check-interval: 30")
+            fields.append("idle-session-timeout: 30")
+            fields.append("min-idle-session: 0")
+            fields.append("tfo: false")
+        }
         if let skipCertVerify = node.skipCertVerify { fields.append("skip-cert-verify: \(skipCertVerify)") }
 
         return "    - {\(fields.joined(separator: ", "))}"

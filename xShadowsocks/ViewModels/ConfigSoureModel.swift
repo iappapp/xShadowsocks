@@ -49,7 +49,14 @@ extension Array where Element == ConfigSourceModel {
 
         for index in indices where !self[index].nodes.isEmpty {
             guard let yaml = self[index].yamlConfig else { continue }
-            let repaired = MihomoYAMLProxyInjector.injecting(self[index].nodes, into: yaml)
+            var candidate = yaml
+            if MihomoYAMLProxyInjector.hasLegacyRenderedProxies(in: candidate) {
+                candidate = MihomoYAMLProxyInjector.replacingProxiesSection(
+                    with: self[index].nodes,
+                    in: candidate
+                )
+            }
+            let repaired = MihomoYAMLProxyInjector.injecting(self[index].nodes, into: candidate)
             if repaired != yaml {
                 self[index].yamlConfig = repaired
                 changed = true

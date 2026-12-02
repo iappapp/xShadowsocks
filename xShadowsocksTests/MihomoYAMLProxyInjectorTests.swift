@@ -215,4 +215,54 @@ struct MihomoYAMLProxyInjectorTests {
         #expect(merged.contains("interval: 86400"))
         #expect(merged.contains("interval: 7200"))
     }
+
+    @Test func refreshesLegacyRenderedProxyFields() {
+        let legacyYAML = """
+        proxies:
+            - {name: "🇭🇰 香港 01 [D]", type: anytls, server: "hk.example.com", port: 17001, password: "abc", sni: "cdn.example.com", network: "tcp", client-fingerprint: "chrome", tls: true, skip-cert-verify: false}
+            - {name: "🇭🇰 香港 01 [V]", type: vless, server: "hk.example.com", port: 10001, password: "uuid-1", flow: xtls-rprx-vision, network: tcp, tls: true, servername: "www.example.com", client-fingerprint: "chrome"}
+        proxy-groups:
+            - {name: XFLTD, type: select, proxies: ["🇭🇰 香港 01 [D]", "🇭🇰 香港 01 [V]"]}
+        rules:
+            - MATCH,XFLTD
+        """
+        let nodes = [
+            ServerNode(
+                name: "🇭🇰 香港 01 [D]",
+                host: "hk.example.com",
+                port: 17001,
+                password: "abc",
+                nodeType: "anytls",
+                sni: "cdn.example.com",
+                latency: nil,
+                skipCertVerify: false,
+                clientFingerprint: "chrome"
+            ),
+            ServerNode(
+                name: "🇭🇰 香港 01 [V]",
+                host: "hk.example.com",
+                port: 10001,
+                password: "uuid-1",
+                nodeType: "vless",
+                sni: "www.example.com",
+                latency: nil,
+                flow: "xtls-rprx-vision",
+                tls: true,
+                network: "tcp",
+                clientFingerprint: "chrome"
+            )
+        ]
+
+        #expect(MihomoYAMLProxyInjector.hasLegacyRenderedProxies(in: legacyYAML))
+
+        var refreshed = MihomoYAMLProxyInjector.replacingProxiesSection(with: nodes, in: legacyYAML)
+        refreshed = MihomoYAMLProxyInjector.injecting(nodes, into: refreshed)
+
+        #expect(!MihomoYAMLProxyInjector.hasLegacyRenderedProxies(in: refreshed))
+        #expect(refreshed.contains("uuid: \"uuid-1\""))
+        #expect(refreshed.contains("encryption: \"none\""))
+        #expect(refreshed.contains("alpn: [\"h2\"]"))
+        #expect(refreshed.contains("idle-session-timeout: 30"))
+        #expect(refreshed.contains("servername: \"www.example.com\""))
+    }
 }

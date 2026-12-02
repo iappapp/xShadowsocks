@@ -60,6 +60,10 @@ enum URIParser {
             ?? queryValue("client-fingerprint", in: queryItems)
         let serviceName = queryValue("serviceName", in: queryItems)
                ?? queryValue("path", in: queryItems)
+        let alpn = queryValue("alpn", in: queryItems)?
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
 
         return ServerNode(
             name: nameFromFragment ?? host,
@@ -77,7 +81,8 @@ enum URIParser {
             publicKey: publicKey,
             shortId: shortId,
             serviceName: serviceName,
-            clientFingerprint: clientFingerprint
+            clientFingerprint: clientFingerprint,
+            alpn: alpn
         )
     }
 
@@ -104,6 +109,10 @@ enum URIParser {
         let clientFingerprint = queryValue("fp", in: queryItems)
             ?? queryValue("client-fingerprint", in: queryItems)
         let skipCertVerify = parseSkipCertVerify(from: queryItems)
+        let alpn = queryValue("alpn", in: queryItems)?
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
 
         return ServerNode(
             name: nameFromFragment ?? host,
@@ -117,7 +126,8 @@ enum URIParser {
             tls: true,
             skipCertVerify: skipCertVerify,
             network: networkType,
-            clientFingerprint: clientFingerprint
+            clientFingerprint: clientFingerprint,
+            alpn: alpn
         )
     }
 

@@ -21,6 +21,7 @@ struct ServerNode: Identifiable, Equatable, Codable {
     var serviceName: String?      // gRPC 服务名称或 WebSocket 路径
     var clientFingerprint: String? // Reality/TLS 客户端指纹 (chrome, safari 等)
     var headers: [String: String]? // HTTP 头部信息
+    var alpn: [String]?            // TLS ALPN，例如 anytls 的 h2
 
     init(
         id: UUID = UUID(),
@@ -41,7 +42,8 @@ struct ServerNode: Identifiable, Equatable, Codable {
         shortId: String? = nil,
         serviceName: String? = nil,
         clientFingerprint: String? = nil,
-        headers: [String: String]? = nil
+        headers: [String: String]? = nil,
+        alpn: [String]? = nil
     ) {
         self.id = id
         self.name = name
@@ -62,6 +64,7 @@ struct ServerNode: Identifiable, Equatable, Codable {
         self.serviceName = serviceName
         self.clientFingerprint = clientFingerprint
         self.headers = headers
+        self.alpn = alpn
     }
 
     var latencyText: String {

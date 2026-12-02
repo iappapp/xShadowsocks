@@ -23,7 +23,7 @@ struct ProxyBrowserView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
     #else
-    @State private var urlString: String = "https://www.google.com"
+    @State private var urlString: String = "https://www.google.com.hk"
     @State private var isLoading: Bool = false
     @State private var errorMessage: String?
     @State private var loadToken = UUID()

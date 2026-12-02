@@ -38,7 +38,7 @@ struct URIParserTests {
 
     @Test func parseAnyTLSURI() {
         let input = """
-        anytls://secret@sg.example.com:443?type=tcp&insecure=0&fp=chrome&sni=sg.cdn.com#新加坡
+        anytls://secret@sg.example.com:443?type=tcp&insecure=0&fp=chrome&sni=sg.cdn.com&alpn=h2#新加坡
         anytls://secret2@us.example.com:8443?allowInsecure=1&peer=us.cdn.com
         """
 
@@ -52,6 +52,7 @@ struct URIParserTests {
         #expect(nodes[0].skipCertVerify == false)
         #expect(nodes[0].clientFingerprint == "chrome")
         #expect(nodes[0].tls == true)
+        #expect(nodes[0].alpn == ["h2"])
 
         #expect(nodes[1].name == "us.example.com")
         #expect(nodes[1].sni == "us.cdn.com")

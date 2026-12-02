@@ -143,5 +143,6 @@ struct MihomoYAMLConfigParserTests {
         #expect(nodes[0].sni == "vod-stream.csnau.cn")
         #expect(nodes[0].clientFingerprint == "chrome")
         #expect(nodes[0].skipCertVerify == false)
+        #expect(nodes[0].alpn == ["h2"])
     }
 }

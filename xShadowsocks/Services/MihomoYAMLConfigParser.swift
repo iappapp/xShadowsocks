@@ -158,9 +158,21 @@ enum MihomoYAMLConfigParser {
                 publicKey: string("reality-opts.public-key", "reality-opts.publickey", "pbk"),
                 shortId: string("reality-opts.short-id", "reality-opts.shortid", "sid"),
                 serviceName: string("grpc-opts.grpc-service-name", "ws-opts.path", "path", "servicename"),
-                clientFingerprint: string("client-fingerprint", "fingerprint", "fp")
+                clientFingerprint: string("client-fingerprint", "fingerprint", "fp"),
+                alpn: MihomoYAMLConfigParser.parseALPN(string("alpn"))
             )
         }
+    }
+
+    private static func parseALPN(_ value: String?) -> [String]? {
+        guard let value, !value.isEmpty else { return nil }
+        let list = value
+            .trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        let items = list
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return items.isEmpty ? nil : items
     }
 
     // MARK: - YAML text helpers
